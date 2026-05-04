@@ -3002,6 +3002,41 @@ body.page-customers .customer-alpha-items {
   min-width: 0;
 }
 
+.agenda-board-header {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+}
+
+.agenda-week-nav {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid rgba(22, 52, 94, 0.14);
+  background: rgba(255, 255, 255, 0.62);
+  color: rgba(19, 50, 88, 0.88);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.agenda-week-nav svg {
+  width: 22px;
+  height: 22px;
+}
+
+.agenda-week-nav:focus-visible {
+  outline: 2px solid rgba(47, 121, 184, 0.58);
+  outline-offset: 2px;
+}
+
+.agenda-week-nav:active {
+  transform: translateY(0.5px);
+}
+
 .agenda-board-title {
   margin: 0;
   padding: 0 2px;

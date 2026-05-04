@@ -1100,6 +1100,22 @@
     const startKey = formatDateKey(visibleWeekStart);
     const endKey = formatDateKey(weekEnd);
 
+    const agendaHeader = `
+      <div class="agenda-board-header" aria-label="Weekly Agenda navigation">
+        <button class="agenda-week-nav" type="button" data-week-nav="prev" aria-label="Previous week">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M14.5 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+        <h2 class="agenda-board-title">Weekly Agenda</h2>
+        <button class="agenda-week-nav" type="button" data-week-nav="next" aria-label="Next week">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M9.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+      </div>
+    `;
+
     const weekAppointments = appointments
       .filter((appointment) => appointment.dateKey >= startKey && appointment.dateKey <= endKey)
       .slice()
@@ -1112,7 +1128,7 @@
     if (!weekAppointments.length) {
       return `
         <div class="agenda-board">
-          <h2 class="agenda-board-title">Weekly Agenda</h2>
+          ${agendaHeader}
           <div class="appointment-empty">No appointments scheduled for this week yet.</div>
         </div>
       `;
@@ -1129,7 +1145,7 @@
 
     return `
       <div class="agenda-board">
-        <h2 class="agenda-board-title">Weekly Agenda</h2>
+        ${agendaHeader}
         ${dayKeys.map((dateKey) => {
           const day = parseDateKey(dateKey);
           const headerLabel = day ? `${formatWeekday(day)}, ${formatMonthDay(day)}` : dateKey;
