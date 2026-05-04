@@ -17,9 +17,12 @@
   <body class="page-yearly-statement">
     <div class="page-shell">
       <header class="topbar">
+        <a class="topbar-home-link" href="./index.html" aria-label="Back to Calendar">
+          <img src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
+        </a>
         <div class="topbar-copy">
           <div class="topbar-headline">
-            <img class="topbar-logo" src="./apple-touch-icon.png" alt="CalAppt" width="54" height="54" decoding="async">
+            <a class="topbar-logo-link" href="./index.html" aria-label="Back to Calendar"><img class="topbar-logo" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="54" height="54" decoding="async"></a>
             <h1>Yearly Statement</h1>
           </div>
           <p class="lede">See year-to-date earnings and a month-by-month breakdown.</p>
@@ -51,7 +54,7 @@
               <strong id="yearReceived">$0.00</strong>
             </div>
             <div class="payments-kpi" role="listitem">
-              <span>Receivables</span>
+              <span>Past Due Receivables</span>
               <strong id="yearReceivables">$0.00</strong>
             </div>
             <div class="payments-kpi" role="listitem">
@@ -137,6 +140,21 @@
           return `${year}-${month}-${day}`;
         }
 
+        function getNowMinutesOfDay(now) {
+          return now.getHours() * 60 + now.getMinutes();
+        }
+
+        function isAppointmentPast(appointment, now) {
+          const dateKey = String(appointment?.dateKey || "");
+          if (!dateKey) return false;
+          const todayKey = formatDateKey(now);
+          if (dateKey < todayKey) return true;
+          if (dateKey > todayKey) return false;
+          const endMinutes = Number(appointment?.endMinutes);
+          if (!Number.isFinite(endMinutes)) return false;
+          return endMinutes <= getNowMinutesOfDay(now);
+        }
+
         function updateYear(delta) {
           visibleYear = clampYear(visibleYear + delta) ?? visibleYear;
           render();
@@ -155,6 +173,7 @@
             count: 0
           }));
 
+          const now = new Date();
           const totals = readAppointments()
             .filter((appointment) => appointment?.entryType === "customer")
             .filter((appointment) => appointment?.dateKey >= startKey && appointment?.dateKey <= endKey)
@@ -167,16 +186,17 @@
 
               months[monthIndex].count += 1;
               months[monthIndex].billed += cents;
+              const past = isAppointmentPast(appointment, now);
               if (appointment?.isPaid) {
                 months[monthIndex].received += cents;
-              } else {
+              } else if (past) {
                 months[monthIndex].receivables += cents;
               }
 
               acc.billed += cents;
               if (appointment?.isPaid) {
                 acc.received += cents;
-              } else {
+              } else if (past) {
                 acc.receivables += cents;
               }
               return acc;
@@ -207,7 +227,7 @@
                     <strong>${formatMoney(month.received)}</strong>
                   </div>
                   <div class="yearly-month-total">
-                    <span>Receivables</span>
+                    <span>Past Due Receivables</span>
                     <strong>${formatMoney(month.receivables)}</strong>
                   </div>
                   <div class="yearly-month-total">
@@ -231,7 +251,7 @@
                   <strong>${formatMoney(totals.received)}</strong>
                 </div>
                 <div class="yearly-month-total">
-                  <span>Receivables</span>
+                  <span>Past Due Receivables</span>
                   <strong>${formatMoney(totals.receivables)}</strong>
                 </div>
                 <div class="yearly-month-total">

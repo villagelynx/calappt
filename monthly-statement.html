@@ -54,7 +54,7 @@
               <strong id="statementReceived">$0.00</strong>
             </div>
             <div class="payments-kpi" role="listitem">
-              <span>Receivables</span>
+              <span>Past Due Receivables</span>
               <strong id="statementReceivables">$0.00</strong>
             </div>
             <div class="payments-kpi" role="listitem">
@@ -200,6 +200,21 @@
           return new Date(year, month - 1, day);
         }
 
+        function getNowMinutesOfDay(now) {
+          return now.getHours() * 60 + now.getMinutes();
+        }
+
+        function isAppointmentPast(appointment, now) {
+          const dateKey = String(appointment?.dateKey || "");
+          if (!dateKey) return false;
+          const todayKey = formatDateKey(now);
+          if (dateKey < todayKey) return true;
+          if (dateKey > todayKey) return false;
+          const endMinutes = Number(appointment?.endMinutes);
+          if (!Number.isFinite(endMinutes)) return false;
+          return endMinutes <= getNowMinutesOfDay(now);
+        }
+
         function formatWeekday(date) {
           return date.toLocaleDateString(undefined, { weekday: "short" });
         }
@@ -280,6 +295,7 @@
               return Number(a.startMinutes) - Number(b.startMinutes);
             });
 
+          const now = new Date();
           const totals = monthAppointments.reduce((acc, appointment) => {
             const cents = normalizeAmountCents(appointment?.amountCents);
             if (!cents) return acc;
@@ -287,7 +303,7 @@
             if (appointment?.isPaid) {
               acc.received += cents;
             } else {
-              acc.receivables += cents;
+              if (isAppointmentPast(appointment, now)) acc.receivables += cents;
             }
             return acc;
           }, { billed: 0, received: 0, receivables: 0 });
@@ -355,7 +371,7 @@
                   <strong>${escapeHtml(formatMoney(totals.received))}</strong>
                 </div>
                 <div class="yearly-month-total">
-                  <span>Receivables</span>
+                  <span>Past Due Receivables</span>
                   <strong>${escapeHtml(formatMoney(totals.receivables))}</strong>
                 </div>
                 <div class="yearly-month-total">

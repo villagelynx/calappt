@@ -56,8 +56,12 @@
               <strong id="paymentsReceived">$0.00</strong>
             </div>
             <div class="payments-kpi" role="listitem">
-              <span>Receivables</span>
+              <span>Past Due Receivables</span>
               <strong id="paymentsReceivables">$0.00</strong>
+            </div>
+            <div class="payments-kpi" role="listitem">
+              <span>Potential Future Earnings</span>
+              <strong id="paymentsFuture">$0.00</strong>
             </div>
             <div class="payments-kpi" role="listitem">
               <span>Monthly Total Earnings</span>
@@ -126,17 +130,18 @@
           appointments: "coach_appointment_calendar_appointments"
         };
 
-        const elements = {
-          prevBtn: document.getElementById("paymentsPrevMonthBtn"),
-          nextBtn: document.getElementById("paymentsNextMonthBtn"),
-          monthLabel: document.getElementById("paymentsMonthLabel"),
-          received: document.getElementById("paymentsReceived"),
-          receivables: document.getElementById("paymentsReceivables"),
-          total: document.getElementById("paymentsTotal"),
-          ytd: document.getElementById("paymentsYtd"),
-          ytdLink: document.getElementById("paymentsYtdLink"),
-          statementLink: document.getElementById("paymentsStatementLink"),
-          list: document.getElementById("paymentsList"),
+          const elements = {
+            prevBtn: document.getElementById("paymentsPrevMonthBtn"),
+            nextBtn: document.getElementById("paymentsNextMonthBtn"),
+            monthLabel: document.getElementById("paymentsMonthLabel"),
+            received: document.getElementById("paymentsReceived"),
+            receivables: document.getElementById("paymentsReceivables"),
+            future: document.getElementById("paymentsFuture"),
+            total: document.getElementById("paymentsTotal"),
+            ytd: document.getElementById("paymentsYtd"),
+            ytdLink: document.getElementById("paymentsYtdLink"),
+            statementLink: document.getElementById("paymentsStatementLink"),
+            list: document.getElementById("paymentsList"),
           empty: document.getElementById("paymentsEmpty"),
           countChip: document.getElementById("paymentsCountChip")
         };
@@ -249,6 +254,21 @@
           return new Date(year, month - 1, day);
         }
 
+        function getNowMinutesOfDay(now) {
+          return now.getHours() * 60 + now.getMinutes();
+        }
+
+        function isAppointmentPast(appointment, now) {
+          const dateKey = String(appointment?.dateKey || "");
+          if (!dateKey) return false;
+          const todayKey = formatDateKey(now);
+          if (dateKey < todayKey) return true;
+          if (dateKey > todayKey) return false;
+          const endMinutes = Number(appointment?.endMinutes);
+          if (!Number.isFinite(endMinutes)) return false;
+          return endMinutes <= getNowMinutesOfDay(now);
+        }
+
         function formatWeekday(date) {
           return date.toLocaleDateString(undefined, { weekday: "short" });
         }
@@ -339,6 +359,7 @@
               return Number(a.startMinutes) - Number(b.startMinutes);
             });
 
+          const now = new Date();
           const totals = monthAppointments.reduce((acc, appointment) => {
             const cents = normalizeAmountCents(appointment?.amountCents);
             if (!cents) return acc;
@@ -346,10 +367,11 @@
             if (appointment?.isPaid) {
               acc.received += cents;
             } else {
-              acc.receivables += cents;
+              if (isAppointmentPast(appointment, now)) acc.receivables += cents;
+              else acc.future += cents;
             }
             return acc;
-          }, { billed: 0, received: 0, receivables: 0 });
+          }, { billed: 0, received: 0, receivables: 0, future: 0 });
 
           const year = visibleMonthStart.getFullYear();
           const ytdStartKey = `${year}-01-01`;
@@ -360,6 +382,7 @@
 
           if (elements.received) elements.received.textContent = formatMoney(totals.received);
           if (elements.receivables) elements.receivables.textContent = formatMoney(totals.receivables);
+          if (elements.future) elements.future.textContent = formatMoney(totals.future);
           if (elements.total) elements.total.textContent = formatMoney(totals.billed);
           if (elements.ytd) elements.ytd.textContent = formatMoney(ytdBilled);
           if (elements.ytdLink) elements.ytdLink.href = `./yearly-statement.html?year=${year}`;

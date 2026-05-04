@@ -3272,12 +3272,13 @@
         return Number(a.startMinutes) - Number(b.startMinutes);
       });
 
+    const now = new Date();
     const totals = monthAppointments.reduce((acc, appointment) => {
       const cents = normalizeAmountCents(appointment?.amountCents);
       if (!cents) return acc;
       acc.billed += cents;
       if (appointment?.isPaid) acc.received += cents;
-      else acc.receivables += cents;
+      else if (isAppointmentPast(appointment, now)) acc.receivables += cents;
       return acc;
     }, { billed: 0, received: 0, receivables: 0 });
 
@@ -3286,7 +3287,7 @@
     lines.push(toCsvLine(["Month", monthParam]));
     lines.push(toCsvLine(["Sessions", `${monthAppointments.length}`]));
     lines.push(toCsvLine(["Money Received", formatMoneyStatement(totals.received)]));
-    lines.push(toCsvLine(["Receivables", formatMoneyStatement(totals.receivables)]));
+    lines.push(toCsvLine(["Past Due Receivables", formatMoneyStatement(totals.receivables)]));
     lines.push(toCsvLine(["Monthly Total Earnings", formatMoneyStatement(totals.billed)]));
     lines.push("");
     lines.push(toCsvLine(["Date", "Weekday", "Start", "End", "Customer", "Court/Location", "Amount", "Paid", "Note"]));
@@ -3333,6 +3334,7 @@
     }));
 
     const exportAppointments = readAppointments();
+    const now = new Date();
     const totals = exportAppointments
       .filter((appointment) => appointment?.entryType === "customer")
       .filter((appointment) => appointment?.dateKey >= startKey && appointment?.dateKey <= endKey)
@@ -3341,15 +3343,16 @@
         if (!cents) return acc;
         const monthIndex = Number(String(appointment.dateKey || "").slice(5, 7)) - 1;
         if (monthIndex < 0 || monthIndex > 11) return acc;
+        const past = isAppointmentPast(appointment, now);
 
         months[monthIndex].count += 1;
         months[monthIndex].billed += cents;
         if (appointment?.isPaid) months[monthIndex].received += cents;
-        else months[monthIndex].receivables += cents;
+        else if (past) months[monthIndex].receivables += cents;
 
         acc.billed += cents;
         if (appointment?.isPaid) acc.received += cents;
-        else acc.receivables += cents;
+        else if (past) acc.receivables += cents;
         return acc;
       }, { billed: 0, received: 0, receivables: 0 });
 
@@ -3360,10 +3363,10 @@
     lines.push(toCsvLine(["Year", `${year}`]));
     lines.push(toCsvLine(["Sessions", `${yearSessionCount}`]));
     lines.push(toCsvLine(["Money Received", formatMoneyStatement(totals.received)]));
-    lines.push(toCsvLine(["Receivables", formatMoneyStatement(totals.receivables)]));
+    lines.push(toCsvLine(["Past Due Receivables", formatMoneyStatement(totals.receivables)]));
     lines.push(toCsvLine(["YTD Earnings", formatMoneyStatement(totals.billed)]));
     lines.push("");
-    lines.push(toCsvLine(["Month", "Sessions", "Money Received", "Receivables", "Billed"]));
+    lines.push(toCsvLine(["Month", "Sessions", "Money Received", "Past Due Receivables", "Billed"]));
 
     months.forEach((month, index) => {
       const label = new Date(year, index, 1).toLocaleDateString(undefined, { month: "long" });
@@ -4330,6 +4333,21 @@
     const [year, month, day] = value.split("-").map(Number);
     if (!year || !month || !day) return null;
     return new Date(year, month - 1, day);
+  }
+
+  function getNowMinutesOfDay(now) {
+    return now.getHours() * 60 + now.getMinutes();
+  }
+
+  function isAppointmentPast(appointment, now = new Date()) {
+    const dateKey = String(appointment?.dateKey || "");
+    if (!dateKey) return false;
+    const todayKey = formatDateKey(now);
+    if (dateKey < todayKey) return true;
+    if (dateKey > todayKey) return false;
+    const endMinutes = Number(appointment?.endMinutes);
+    if (!Number.isFinite(endMinutes)) return false;
+    return endMinutes <= getNowMinutesOfDay(now);
   }
 
   function formatWeekday(date) {

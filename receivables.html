@@ -25,7 +25,7 @@
             <a class="topbar-logo-link" href="./index.html" aria-label="Back to Calendar"><img class="topbar-logo" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="54" height="54" decoding="async"></a>
             <h1>Receivables</h1>
           </div>
-          <p class="lede">See every unpaid lesson and send a quick reminder.</p>
+          <p class="lede">See every past-due unpaid lesson and send a quick reminder.</p>
         </div>
         <div class="week-toolbar">
           <a class="ghost-button" href="./index.html">Back to Calendar</a>
@@ -50,8 +50,12 @@
               <strong id="receivablesTotal">$0.00</strong>
             </div>
             <div class="payments-kpi" role="listitem">
-              <span>Unpaid Lessons</span>
+              <span>Past Due Lessons</span>
               <strong id="receivablesCount">0</strong>
+            </div>
+            <div class="payments-kpi" role="listitem">
+              <span>Potential Future Earnings</span>
+              <strong id="receivablesFuture">$0.00</strong>
             </div>
             <div class="payments-kpi" role="listitem">
               <span>Customers Owing</span>
@@ -131,13 +135,14 @@
           appointments: "coach_appointment_calendar_appointments"
         };
 
-        const elements = {
-          total: document.getElementById("receivablesTotal"),
-          count: document.getElementById("receivablesCount"),
-          customers: document.getElementById("receivablesCustomers"),
-          list: document.getElementById("receivablesList"),
-          empty: document.getElementById("receivablesEmpty"),
-          countChip: document.getElementById("receivablesCountChip"),
+          const elements = {
+            total: document.getElementById("receivablesTotal"),
+            count: document.getElementById("receivablesCount"),
+            future: document.getElementById("receivablesFuture"),
+            customers: document.getElementById("receivablesCustomers"),
+            list: document.getElementById("receivablesList"),
+            empty: document.getElementById("receivablesEmpty"),
+            countChip: document.getElementById("receivablesCountChip"),
           search: document.getElementById("receivablesSearch"),
           sort: document.getElementById("receivablesSort")
         };
@@ -225,6 +230,28 @@
           if (String(parsed.surname || "").trim().toLowerCase() === "customer") return raw;
 
           return `${parsed.surname}, ${parsed.given}`;
+        }
+
+        function formatDateKey(date) {
+          const year = date.getFullYear();
+          const month = `${date.getMonth() + 1}`.padStart(2, "0");
+          const day = `${date.getDate()}`.padStart(2, "0");
+          return `${year}-${month}-${day}`;
+        }
+
+        function getNowMinutesOfDay(now) {
+          return now.getHours() * 60 + now.getMinutes();
+        }
+
+        function isAppointmentPast(appointment, now) {
+          const dateKey = String(appointment?.dateKey || "");
+          if (!dateKey) return false;
+          const todayKey = formatDateKey(now);
+          if (dateKey < todayKey) return true;
+          if (dateKey > todayKey) return false;
+          const endMinutes = Number(appointment?.endMinutes);
+          if (!Number.isFinite(endMinutes)) return false;
+          return endMinutes <= getNowMinutesOfDay(now);
         }
 
         function parseDateKey(value) {
@@ -389,10 +416,14 @@
           const sortMode = elements.sort?.value || "oldest";
           const searchTerm = (elements.search?.value || "").trim();
 
-          const receivables = appointments
+          const now = new Date();
+          const unpaidAppointments = appointments
             .filter((appointment) => appointment?.entryType === "customer")
             .filter((appointment) => !appointment?.isPaid)
-            .filter((appointment) => normalizeAmountCents(appointment?.amountCents) > 0)
+            .filter((appointment) => normalizeAmountCents(appointment?.amountCents) > 0);
+
+          const receivables = unpaidAppointments
+            .filter((appointment) => isAppointmentPast(appointment, now))
             .slice()
             .sort((a, b) => compareReceivables(sortMode, a, b))
             .filter((appointment) => {
@@ -401,6 +432,16 @@
               const name = formatNameSurnameFirst(rawName) || rawName;
               return matchesSearch(appointment, searchTerm, name);
             });
+
+          const potentialFutureTotal = unpaidAppointments
+            .filter((appointment) => !isAppointmentPast(appointment, now))
+            .filter((appointment) => {
+              const customer = customerById.get(appointment?.entryId);
+              const rawName = customer?.name || appointment?.entryName || "";
+              const name = formatNameSurnameFirst(rawName) || rawName;
+              return matchesSearch(appointment, searchTerm, name);
+            })
+            .reduce((acc, appointment) => acc + normalizeAmountCents(appointment?.amountCents), 0);
 
           const totals = receivables.reduce((acc, appointment) => {
             const cents = normalizeAmountCents(appointment?.amountCents);
@@ -412,6 +453,7 @@
 
           if (elements.total) elements.total.textContent = formatMoney(totals.total);
           if (elements.count) elements.count.textContent = `${totals.count}`;
+          if (elements.future) elements.future.textContent = formatMoney(potentialFutureTotal);
           if (elements.customers) elements.customers.textContent = `${totals.customerIds.size}`;
           if (elements.countChip) elements.countChip.textContent = `${totals.count}`;
           if (elements.empty) elements.empty.hidden = receivables.length > 0;
