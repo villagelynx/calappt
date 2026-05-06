@@ -18,11 +18,11 @@
     <div class="page-shell">
       <header class="topbar">
         <a class="topbar-home-link" href="./index.html" aria-label="Back to Calendar">
-          <img src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
+          <img data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
         </a>
         <div class="topbar-copy">
           <div class="topbar-headline">
-            <a class="topbar-logo-link" href="./index.html" aria-label="Back to Calendar"><img class="topbar-logo" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="54" height="54" decoding="async"></a>
+            <a class="topbar-logo-link" href="./index.html" aria-label="Back to Calendar"><img class="topbar-logo" data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="54" height="54" decoding="async"></a>
             <h1>Yearly Statement</h1>
           </div>
           <p class="lede">See year-to-date earnings and a month-by-month breakdown.</p>
@@ -48,6 +48,13 @@
             <button id="yearNextBtn" class="month-nav-button" type="button" aria-label="Next year">&gt;</button>
           </div>
 
+          <div id="yearEmployeeFilterRow" class="payments-filter-row" hidden>
+            <label class="field">
+              <span>Employee</span>
+              <select id="yearEmployeeFilter"></select>
+            </label>
+          </div>
+
           <div class="payments-summary" role="list" aria-label="Year totals">
             <div class="payments-kpi" role="listitem">
               <span>Money Received</span>
@@ -62,6 +69,8 @@
               <strong id="yearBilled">$0.00</strong>
             </div>
           </div>
+
+          <p id="yearReceiptFooter" class="appointment-empty" hidden></p>
         </section>
 
         <section class="panel" aria-label="Monthly breakdown">
@@ -76,19 +85,32 @@
       </main>
     </div>
 
+    <script src="./branding.js"></script>
+    <script src="./billing.js"></script>
     <script>
       (() => {
         const STORAGE_KEYS = {
-          appointments: "coach_appointment_calendar_appointments"
+          appointments: "coach_appointment_calendar_appointments",
+          employees: "coach_appointment_calendar_employees",
+          businessMode: "coach_appointment_calendar_business_mode",
+          employeeFilter: "coach_appointment_calendar_reports_employee_filter"
+        };
+
+        const BUSINESS_MODES = {
+          solo: "solo",
+          company: "company"
         };
 
         const elements = {
           prevBtn: document.getElementById("yearPrevBtn"),
           nextBtn: document.getElementById("yearNextBtn"),
           yearLabel: document.getElementById("yearLabel"),
+          employeeFilterRow: document.getElementById("yearEmployeeFilterRow"),
+          employeeFilter: document.getElementById("yearEmployeeFilter"),
           received: document.getElementById("yearReceived"),
           receivables: document.getElementById("yearReceivables"),
           billed: document.getElementById("yearBilled"),
+          receiptFooter: document.getElementById("yearReceiptFooter"),
           list: document.getElementById("yearlyBreakdownList")
         };
 
@@ -116,14 +138,87 @@
           }
         }
 
+        function normalizeEmployeeId(value) {
+          return String(value || "").trim();
+        }
+
+        function readEmployees() {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEYS.employees);
+            if (!raw) return [];
+            const parsed = JSON.parse(raw);
+            const list = Array.isArray(parsed) ? parsed : [];
+            return list
+              .map((employee) => ({
+                id: normalizeEmployeeId(employee?.id),
+                name: String(employee?.name || "").trim(),
+                isActive: employee?.isActive === false ? false : true
+              }))
+              .filter((employee) => employee.id);
+          } catch {
+            return [];
+          }
+        }
+
+        function readBusinessMode() {
+          try {
+            const saved = localStorage.getItem(STORAGE_KEYS.businessMode);
+            return saved === BUSINESS_MODES.company ? BUSINESS_MODES.company : BUSINESS_MODES.solo;
+          } catch {
+            return BUSINESS_MODES.solo;
+          }
+        }
+
+        function readEmployeeFilterId() {
+          try {
+            return normalizeEmployeeId(localStorage.getItem(STORAGE_KEYS.employeeFilter));
+          } catch {
+            return "";
+          }
+        }
+
+        function writeEmployeeFilterId(employeeId) {
+          try {
+            localStorage.setItem(STORAGE_KEYS.employeeFilter, normalizeEmployeeId(employeeId));
+          } catch {}
+        }
+
+        function escapeHtml(value) {
+          return String(value)
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#39;");
+        }
+
         function normalizeAmountCents(value) {
           const number = Number(value);
           if (!Number.isFinite(number)) return 0;
           return Math.max(0, Math.round(number));
         }
 
+        function normalizeAppointmentStatus(value) {
+          const normalized = String(value || "").toLowerCase();
+          if (normalized === "confirmed") return "confirmed";
+          if (normalized === "completed") return "completed";
+          if (normalized === "no_show") return "no_show";
+          if (normalized === "canceled") return "canceled";
+          if (normalized === "refunded") return "refunded";
+          return "scheduled";
+        }
+
+        function isAppointmentBillableByStatus(appointment) {
+          const status = normalizeAppointmentStatus(appointment?.status);
+          return status !== "canceled" && status !== "refunded";
+        }
+
         function formatMoney(cents) {
           const amount = Number(cents);
+          const branding = window.CalApptBranding;
+          if (branding?.formatMoneyCents) {
+            return branding.formatMoneyCents(Number.isFinite(amount) ? amount : 0, { settings: branding.readSettings?.() });
+          }
           if (!Number.isFinite(amount) || amount <= 0) return "$0.00";
           return `$${(amount / 100).toFixed(2)}`;
         }
@@ -163,6 +258,31 @@
         function render() {
           if (elements.yearLabel) elements.yearLabel.textContent = `${visibleYear}`;
 
+          const businessMode = readBusinessMode();
+          const employees = readEmployees().filter((employee) => employee.isActive);
+          const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
+          let employeeFilterId = readEmployeeFilterId();
+          if (employeeFilterId && !employeeById.has(employeeFilterId)) {
+            employeeFilterId = "";
+            writeEmployeeFilterId("");
+          }
+
+          const shouldShowEmployeeFilter = businessMode === BUSINESS_MODES.company
+            && Boolean(elements.employeeFilterRow && elements.employeeFilter)
+            && employees.length > 0;
+
+          if (elements.employeeFilterRow) {
+            elements.employeeFilterRow.hidden = !shouldShowEmployeeFilter;
+          }
+
+          if (shouldShowEmployeeFilter && elements.employeeFilter) {
+            elements.employeeFilter.innerHTML = [
+              `<option value="">All employees</option>`,
+              ...employees.map((employee) => `<option value="${escapeHtml(employee.id)}">${escapeHtml(employee.name || "Employee")}</option>`)
+            ].join("");
+            elements.employeeFilter.value = employeeFilterId;
+          }
+
           const startKey = `${visibleYear}-01-01`;
           const endKey = `${visibleYear}-12-31`;
 
@@ -174,37 +294,79 @@
           }));
 
           const now = new Date();
+          let billing = null;
+          let documents = [];
+          let payments = [];
+          let docsById = new Map();
+          let docsBySource = new Map();
+
+          try {
+            billing = window.CalApptBilling || null;
+            billing?.ensureMigrationFromAppointments?.();
+            documents = billing?.readDocuments?.() || [];
+            payments = billing?.readPayments?.() || [];
+            docsById = new Map(documents.map((doc) => [doc.id, doc]));
+            docsBySource = new Map(
+              documents
+                .filter((doc) => doc?.sourceType && doc?.sourceId)
+                .map((doc) => [`${doc.sourceType}:${doc.sourceId}`, doc])
+            );
+          } catch {}
+
+          const getDocumentForAppointment = (appointment) => {
+            if (!billing || !appointment) return null;
+            const linkedId = String(appointment?.billingDocumentId || appointment?.billingDocId || appointment?.invoiceId || "").trim();
+            return (linkedId ? docsById.get(linkedId) : null) || docsBySource.get(`appointment:${appointment.id}`) || null;
+          };
+
+          const matchesEmployeeFilter = (appointment) => {
+            if (!employeeFilterId) return true;
+            return normalizeEmployeeId(appointment?.employeeId) === employeeFilterId;
+          };
+
           const totals = readAppointments()
             .filter((appointment) => appointment?.entryType === "customer")
+            .filter(isAppointmentBillableByStatus)
+            .filter(matchesEmployeeFilter)
             .filter((appointment) => appointment?.dateKey >= startKey && appointment?.dateKey <= endKey)
             .reduce((acc, appointment) => {
-              const cents = normalizeAmountCents(appointment?.amountCents);
-              if (!cents) return acc;
+              const doc = getDocumentForAppointment(appointment);
+              const total = billing && doc
+                ? normalizeAmountCents(billing.computeDocumentTotalCents(doc))
+                : normalizeAmountCents(appointment?.amountCents);
+              if (!total) return acc;
+
+              const balance = billing && doc
+                ? normalizeAmountCents(billing.computeDocumentBalanceCents(doc, payments))
+                : (appointment?.isPaid ? 0 : total);
+              const paid = Math.max(0, total - balance);
 
               const monthIndex = Number(String(appointment.dateKey || "").slice(5, 7)) - 1;
               if (monthIndex < 0 || monthIndex > 11) return acc;
 
               months[monthIndex].count += 1;
-              months[monthIndex].billed += cents;
+              months[monthIndex].billed += total;
               const past = isAppointmentPast(appointment, now);
-              if (appointment?.isPaid) {
-                months[monthIndex].received += cents;
-              } else if (past) {
-                months[monthIndex].receivables += cents;
-              }
+              months[monthIndex].received += paid;
+              if (balance > 0 && past) months[monthIndex].receivables += balance;
 
-              acc.billed += cents;
-              if (appointment?.isPaid) {
-                acc.received += cents;
-              } else if (past) {
-                acc.receivables += cents;
-              }
+              acc.billed += total;
+              acc.received += paid;
+              if (balance > 0 && past) acc.receivables += balance;
               return acc;
             }, { billed: 0, received: 0, receivables: 0 });
 
           if (elements.received) elements.received.textContent = formatMoney(totals.received);
           if (elements.receivables) elements.receivables.textContent = formatMoney(totals.receivables);
           if (elements.billed) elements.billed.textContent = formatMoney(totals.billed);
+          const brandingSettings = window.CalApptBranding?.readSettings?.() || null;
+          const receiptFooter = String(brandingSettings?.receiptFooter || "").trim();
+          const timeZone = String(brandingSettings?.timeZone || "").trim();
+          const footerText = [receiptFooter, timeZone ? `Time zone: ${timeZone}` : ""].filter(Boolean).join(" \u00B7 ");
+          if (elements.receiptFooter) {
+            elements.receiptFooter.textContent = footerText;
+            elements.receiptFooter.hidden = !footerText;
+          }
 
           if (!elements.list) return;
 
@@ -274,6 +436,13 @@
 
         elements.prevBtn?.addEventListener("click", () => updateYear(-1));
         elements.nextBtn?.addEventListener("click", () => updateYear(1));
+
+        elements.employeeFilter?.addEventListener("change", (event) => {
+          const target = event.target;
+          const nextId = target?.value || "";
+          writeEmployeeFilterId(nextId);
+          render();
+        });
 
         const now = new Date();
         const fallbackStart = new Date(visibleYear, 0, 1);

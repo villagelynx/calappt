@@ -19,7 +19,7 @@
       <header class="topbar">
         <div class="topbar-copy">
           <h1 id="profileTitle">Customer Profile</h1>
-          <p class="lede" id="profileSubtitle">Edit contact info, notes, and view lesson history.</p>
+          <p class="lede" id="profileSubtitle">Edit contact info, notes, and view appointment history.</p>
         </div>
         <div class="week-toolbar">
           <a class="ghost-button" href="./customers.html">Back to Customers</a>
@@ -60,6 +60,20 @@
             </div>
 
             <label class="field field-wide">
+              <span>Tags</span>
+              <input id="profileTags" type="text" placeholder="Example: gate code, equipment, dog on site, shirt size">
+            </label>
+
+            <div class="custom-fields-block" aria-label="Custom fields">
+              <div class="custom-fields-head">
+                <strong>Custom Fields</strong>
+                <button id="profileAddCustomFieldBtn" class="ghost-button" type="button">Add field</button>
+              </div>
+              <div id="profileCustomFields" class="custom-fields-list"></div>
+              <p class="custom-fields-hint">Tip: Use custom fields for things like gate code, equipment, dog on site, or shirt size.</p>
+            </div>
+
+            <label class="field field-wide">
               <span>Notes</span>
               <textarea id="profileNote" rows="4" placeholder="Goals, reminders, preferences"></textarea>
             </label>
@@ -83,7 +97,7 @@
           <div class="panel-head">
             <div>
               <p class="eyebrow">History</p>
-              <h2>Lessons</h2>
+              <h2>Appointments</h2>
             </div>
           </div>
           <div id="lessonHistorySummary" class="drawer-summary" hidden></div>
@@ -92,6 +106,7 @@
       </main>
     </div>
 
+    <script src="./branding.js"></script>
     <script>
       (function () {
         const STORAGE_KEYS = {
@@ -110,6 +125,9 @@
         const surnameEl = document.getElementById("profileSurname");
         const cellEl = document.getElementById("profileCell");
         const emailEl = document.getElementById("profileEmail");
+        const tagsEl = document.getElementById("profileTags");
+        const customFieldsEl = document.getElementById("profileCustomFields");
+        const addCustomFieldBtn = document.getElementById("profileAddCustomFieldBtn");
         const noteEl = document.getElementById("profileNote");
         const deleteBtn = document.getElementById("profileDeleteBtn");
 
@@ -204,6 +222,139 @@
           if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return "";
           const durationMinutes = end - start;
           return formatHoursLabel(durationMinutes);
+        };
+
+        const normalizeTags = (value) => {
+          const raw = Array.isArray(value) ? value : (typeof value === "string" ? value.split(",") : []);
+          const cleaned = raw
+            .map((tag) => String(tag ?? "").trim())
+            .filter(Boolean);
+          const seen = new Set();
+          return cleaned.filter((tag) => {
+            const key = tag.toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+        };
+
+        const parseTagsInput = (value) => normalizeTags(
+          String(value || "")
+            .split(/[,;\n]+/g)
+            .map((tag) => tag.trim())
+        );
+
+        const normalizeCustomFields = (value) => {
+          const raw = Array.isArray(value) ? value : [];
+          return raw
+            .map((field) => ({
+              key: String(field?.key ?? "").trim(),
+              value: String(field?.value ?? "").trim()
+            }))
+            .filter((field) => field.key);
+        };
+
+        const createCustomFieldRow = (field = {}) => {
+          if (!customFieldsEl) return null;
+          const row = document.createElement("div");
+          row.className = "custom-field-row";
+          row.innerHTML = `
+            <div class="drawer-grid custom-field-grid">
+              <label class="field is-green">
+                <span>Field</span>
+                <input class="custom-field-key" type="text" placeholder="Example: Gate Code">
+              </label>
+              <label class="field is-green">
+                <span>Value</span>
+                <input class="custom-field-value" type="text" placeholder="Example: 1234">
+              </label>
+            </div>
+            <button class="ghost-icon-button custom-field-remove" type="button" aria-label="Remove field">&times;</button>
+          `;
+          const keyInput = row.querySelector(".custom-field-key");
+          const valueInput = row.querySelector(".custom-field-value");
+          if (keyInput) keyInput.value = String(field.key || "");
+          if (valueInput) valueInput.value = String(field.value || "");
+          row.querySelector(".custom-field-remove")?.addEventListener("click", () => row.remove());
+          return row;
+        };
+
+        const renderCustomFields = (fields) => {
+          if (!customFieldsEl) return;
+          const list = normalizeCustomFields(fields);
+          customFieldsEl.innerHTML = "";
+          if (!list.length) {
+            customFieldsEl.innerHTML = `<div class="custom-fields-empty">No custom fields yet.</div>`;
+            return;
+          }
+          list.forEach((field) => {
+            const row = createCustomFieldRow(field);
+            if (row) customFieldsEl.appendChild(row);
+          });
+        };
+
+        const readCustomFieldsFromUI = () => {
+          if (!customFieldsEl) return [];
+          const rows = Array.from(customFieldsEl.querySelectorAll(".custom-field-row"));
+          const fields = rows.map((row) => ({
+            key: String(row.querySelector(".custom-field-key")?.value || "").trim(),
+            value: String(row.querySelector(".custom-field-value")?.value || "").trim()
+          }));
+          return normalizeCustomFields(fields);
+        };
+
+        const normalizeLocationMode = (value) => String(value || "").toLowerCase() === "remote" ? "remote" : "onsite";
+
+        const normalizeAppointmentStatus = (value) => {
+          const normalized = String(value || "").toLowerCase();
+          if (normalized === "confirmed") return "confirmed";
+          if (normalized === "completed") return "completed";
+          if (normalized === "no_show") return "no_show";
+          if (normalized === "canceled") return "canceled";
+          if (normalized === "refunded") return "refunded";
+          return "scheduled";
+        };
+
+        const getAppointmentStatusLabel = (status) => {
+          const normalized = normalizeAppointmentStatus(status);
+          if (normalized === "no_show") return "No-show";
+          return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+        };
+
+        const normalizeNonNegativeMinutes = (value) => {
+          const minutes = Number.parseInt(String(value ?? ""), 10);
+          if (!Number.isFinite(minutes)) return 0;
+          return Math.max(0, Math.round(minutes));
+        };
+
+        const buildLocationSummary = (locationName, locationAddress) => {
+          const name = String(locationName || "").trim();
+          const address = String(locationAddress || "").trim();
+          if (name && address) return `${name} (${address})`;
+          return name || address;
+        };
+
+        const buildAppointmentDetailText = (appointment, note) => {
+          const status = normalizeAppointmentStatus(appointment?.status);
+          const locationMode = normalizeLocationMode(appointment?.locationMode);
+          const travelMinutes = locationMode === "onsite"
+            ? normalizeNonNegativeMinutes(appointment?.travelMinutes)
+            : 0;
+          const bufferMinutes = normalizeNonNegativeMinutes(appointment?.bufferMinutes);
+          const locationSummary = buildLocationSummary(appointment?.court, appointment?.locationAddress);
+
+          const parts = [];
+          if (status !== "scheduled") parts.push(getAppointmentStatusLabel(status));
+          if (locationMode === "remote") parts.push("Remote");
+          if (locationSummary) parts.push(`Location: ${locationSummary}`);
+
+          const extras = [];
+          if (travelMinutes > 0) extras.push(`Travel ${travelMinutes}m`);
+          if (bufferMinutes > 0) extras.push(`Buffer ${bufferMinutes}m`);
+          if (extras.length) parts.push(extras.join(", "));
+
+          if (note) parts.push(note);
+          return parts.filter(Boolean).join(" \u00B7 ");
         };
 
         const setStatus = (message) => {
@@ -315,7 +466,7 @@
 
           if (!appointments.length) {
             if (historySummaryEl) historySummaryEl.innerHTML = "";
-            historyEl.innerHTML = `<div class="appointment-empty">No lessons scheduled for this customer yet.</div>`;
+            historyEl.innerHTML = `<div class="appointment-empty">No appointments scheduled for this customer yet.</div>`;
             return;
           }
 
@@ -336,7 +487,7 @@
             historySummaryEl.hidden = false;
             historySummaryEl.innerHTML = `
               <div class="summary-block">
-                <span class="summary-label">Lessons</span>
+                <span class="summary-label">Appointments</span>
                 <strong>${escapeHtml(String(totals.lessonCount))}</strong>
               </div>
               <div class="summary-block">
@@ -344,7 +495,7 @@
                 <strong>${escapeHtml(formatHoursLabel(totals.totalMinutes))}</strong>
               </div>
               <div class="summary-block">
-                <span class="summary-label">First Lesson</span>
+                <span class="summary-label">First Appointment</span>
                 <strong>${escapeHtml(firstLessonDay ? `${formatWeekday(firstLessonDay)}, ${formatMonthDay(firstLessonDay)}` : "—")}</strong>
               </div>
               <div class="summary-block">
@@ -373,7 +524,7 @@
               if (Number.isFinite(start) && Number.isFinite(end) && end > start) return acc + (end - start);
               return acc;
             }, 0);
-            const dayCountLabel = `${items.length} lesson${items.length === 1 ? "" : "s"} \u00B7 ${formatHoursLabel(dayMinutes)}`;
+            const dayCountLabel = `${items.length} appointment${items.length === 1 ? "" : "s"} \u00B7 ${formatHoursLabel(dayMinutes)}`;
             return `
               <section class="agenda-day">
                 <header class="agenda-day-head">
@@ -383,10 +534,10 @@
                 <div class="agenda-list">
                   ${items.map((appt) => {
                     const timeLabel = `${formatMinutes(Number(appt.startMinutes))} - ${formatMinutes(Number(appt.endMinutes))}`;
-                    const court = String(appt.court || "").trim();
                     const note = String(appt.note || "").trim();
                     const durationLabel = formatDuration(appt.startMinutes, appt.endMinutes);
-                    const detail = [durationLabel, court ? `Court: ${court}` : "", note].filter(Boolean).join(" \u00B7 ");
+                    const appointmentDetail = buildAppointmentDetailText(appt, note);
+                    const detail = [durationLabel, appointmentDetail].filter(Boolean).join(" \u00B7 ");
                     return `
                       <article class="agenda-item">
                         <div class="agenda-time">${escapeHtml(timeLabel)}</div>
@@ -410,14 +561,16 @@
         if (subtitleEl) {
           subtitleEl.textContent = customer.isSample
             ? "Sample customer. Delete it anytime and add your real clients."
-            : "Edit contact info, notes, and view lesson history.";
+            : "Edit contact info, notes, and view appointment history.";
         }
         const parsedName = splitNameParts(customer.name);
         if (firstNameEl) firstNameEl.value = parsedName.given || "";
         if (surnameEl) surnameEl.value = parsedName.surname || "";
         if (cellEl) cellEl.value = customer.cell || "";
         if (emailEl) emailEl.value = customer.email || "";
+        if (tagsEl) tagsEl.value = normalizeTags(customer.tags).join(", ");
         if (noteEl) noteEl.value = customer.note || "";
+        renderCustomFields(customer.customFields);
 
         renderQuickActions();
         renderHistory();
@@ -427,6 +580,13 @@
         emailEl?.addEventListener("input", renderQuickActions);
         firstNameEl?.addEventListener("input", renderQuickActions);
         surnameEl?.addEventListener("input", renderQuickActions);
+        addCustomFieldBtn?.addEventListener("click", () => {
+          if (!customFieldsEl) return;
+          const emptyState = customFieldsEl.querySelector(".custom-fields-empty");
+          if (emptyState) customFieldsEl.innerHTML = "";
+          const row = createCustomFieldRow({ key: "", value: "" });
+          if (row) customFieldsEl.appendChild(row);
+        });
 
         formEl?.addEventListener("submit", (event) => {
           event.preventDefault();
@@ -439,10 +599,20 @@
           const nextName = buildStoredName(nextSurname, nextFirstName);
           const nextCell = String(cellEl?.value || "").trim();
           const nextEmail = String(emailEl?.value || "").trim();
+          const nextTags = parseTagsInput(String(tagsEl?.value || ""));
+          const nextCustomFields = readCustomFieldsFromUI();
           const nextNote = String(noteEl?.value || "").trim();
 
           const nextCustomers = customers.map((entry) => entry.id === customerId
-            ? { ...entry, name: nextName, cell: nextCell, email: nextEmail, note: nextNote }
+            ? {
+              ...entry,
+              name: nextName,
+              cell: nextCell,
+              email: nextEmail,
+              tags: nextTags,
+              customFields: nextCustomFields,
+              note: nextNote
+            }
             : entry
           );
 

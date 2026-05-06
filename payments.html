@@ -18,11 +18,11 @@
     <div class="page-shell">
       <header class="topbar">
         <a class="topbar-home-link" href="./index.html" aria-label="Back to Calendar">
-          <img src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
+          <img data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
         </a>
         <div class="topbar-copy">
           <div class="topbar-headline">
-            <a class="topbar-logo-link" href="./index.html" aria-label="Back to Calendar"><img class="topbar-logo" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="54" height="54" decoding="async"></a>
+            <a class="topbar-logo-link" href="./index.html" aria-label="Back to Calendar"><img class="topbar-logo" data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="54" height="54" decoding="async"></a>
             <h1>Payments</h1>
           </div>
           <p class="lede">Track money received, receivables, and total billings for the month.</p>
@@ -48,6 +48,13 @@
             <button id="paymentsPrevMonthBtn" class="month-nav-button" type="button" aria-label="Previous month">&lt;</button>
             <p id="paymentsMonthLabel" class="calendar-month-label" aria-live="polite"></p>
             <button id="paymentsNextMonthBtn" class="month-nav-button" type="button" aria-label="Next month">&gt;</button>
+          </div>
+
+          <div id="paymentsEmployeeFilterRow" class="payments-filter-row" hidden>
+            <label class="field">
+              <span>Employee</span>
+              <select id="paymentsEmployeeFilter"></select>
+            </label>
           </div>
 
           <div class="payments-summary" role="list" aria-label="Monthly totals">
@@ -122,26 +129,38 @@
       </a>
     </nav>
 
+    <script src="./branding.js"></script>
+    <script src="./billing.js"></script>
     <script>
       (() => {
         const STORAGE_KEYS = {
           customers: "coach_appointment_calendar_customers",
           tasks: "coach_appointment_calendar_tasks",
-          appointments: "coach_appointment_calendar_appointments"
+          appointments: "coach_appointment_calendar_appointments",
+          employees: "coach_appointment_calendar_employees",
+          businessMode: "coach_appointment_calendar_business_mode",
+          employeeFilter: "coach_appointment_calendar_reports_employee_filter"
         };
 
-          const elements = {
-            prevBtn: document.getElementById("paymentsPrevMonthBtn"),
-            nextBtn: document.getElementById("paymentsNextMonthBtn"),
-            monthLabel: document.getElementById("paymentsMonthLabel"),
-            received: document.getElementById("paymentsReceived"),
-            receivables: document.getElementById("paymentsReceivables"),
-            future: document.getElementById("paymentsFuture"),
-            total: document.getElementById("paymentsTotal"),
-            ytd: document.getElementById("paymentsYtd"),
-            ytdLink: document.getElementById("paymentsYtdLink"),
-            statementLink: document.getElementById("paymentsStatementLink"),
-            list: document.getElementById("paymentsList"),
+        const BUSINESS_MODES = {
+          solo: "solo",
+          company: "company"
+        };
+
+        const elements = {
+          prevBtn: document.getElementById("paymentsPrevMonthBtn"),
+          nextBtn: document.getElementById("paymentsNextMonthBtn"),
+          monthLabel: document.getElementById("paymentsMonthLabel"),
+          employeeFilterRow: document.getElementById("paymentsEmployeeFilterRow"),
+          employeeFilter: document.getElementById("paymentsEmployeeFilter"),
+          received: document.getElementById("paymentsReceived"),
+          receivables: document.getElementById("paymentsReceivables"),
+          future: document.getElementById("paymentsFuture"),
+          total: document.getElementById("paymentsTotal"),
+          ytd: document.getElementById("paymentsYtd"),
+          ytdLink: document.getElementById("paymentsYtdLink"),
+          statementLink: document.getElementById("paymentsStatementLink"),
+          list: document.getElementById("paymentsList"),
           empty: document.getElementById("paymentsEmpty"),
           countChip: document.getElementById("paymentsCountChip")
         };
@@ -191,6 +210,50 @@
             window.alert("Storage is full or unavailable on this device. Export a backup first, then clear old data.");
             return false;
           }
+        };
+
+        const normalizeEmployeeId = (value) => String(value || "").trim();
+
+        const normalizeEmployee = (employee, index) => {
+          const id = normalizeEmployeeId(employee?.id);
+          const name = String(employee?.name || "").trim();
+          if (!id && !name) return null;
+          const color = String(employee?.color || "").trim() || "#49dcb1";
+          const isActive = employee?.isActive === false ? false : true;
+          return { id: id || `emp_${Date.now()}_${index}`, name: name || `Employee ${index + 1}`, color, isActive };
+        };
+
+        const readEmployees = () => {
+          try {
+            const parsed = safeJsonParse(window.localStorage.getItem(STORAGE_KEYS.employees), []);
+            const list = Array.isArray(parsed) ? parsed.map(normalizeEmployee).filter(Boolean) : [];
+            return list;
+          } catch {
+            return [];
+          }
+        };
+
+        const readBusinessMode = () => {
+          try {
+            const saved = window.localStorage.getItem(STORAGE_KEYS.businessMode);
+            return saved === BUSINESS_MODES.company ? BUSINESS_MODES.company : BUSINESS_MODES.solo;
+          } catch {
+            return BUSINESS_MODES.solo;
+          }
+        };
+
+        const readEmployeeFilterId = () => {
+          try {
+            return normalizeEmployeeId(window.localStorage.getItem(STORAGE_KEYS.employeeFilter));
+          } catch {
+            return "";
+          }
+        };
+
+        const writeEmployeeFilterId = (employeeId) => {
+          try {
+            window.localStorage.setItem(STORAGE_KEYS.employeeFilter, normalizeEmployeeId(employeeId));
+          } catch {}
         };
 
         function escapeHtml(value) {
@@ -293,6 +356,10 @@
 
         function formatMoney(cents) {
           const amount = Number(cents);
+          const branding = window.CalApptBranding;
+          if (branding?.formatMoneyCents) {
+            return branding.formatMoneyCents(Number.isFinite(amount) ? amount : 0, { settings: branding.readSettings?.() });
+          }
           if (!Number.isFinite(amount) || amount <= 0) return "$0.00";
           return `$${(amount / 100).toFixed(2)}`;
         }
@@ -301,6 +368,21 @@
           const number = Number(value);
           if (!Number.isFinite(number)) return 0;
           return Math.max(0, Math.round(number));
+        }
+
+        function normalizeAppointmentStatus(value) {
+          const normalized = String(value || "").toLowerCase();
+          if (normalized === "confirmed") return "confirmed";
+          if (normalized === "completed") return "completed";
+          if (normalized === "no_show") return "no_show";
+          if (normalized === "canceled") return "canceled";
+          if (normalized === "refunded") return "refunded";
+          return "scheduled";
+        }
+
+        function isAppointmentBillableByStatus(appointment) {
+          const status = normalizeAppointmentStatus(appointment?.status);
+          return status !== "canceled" && status !== "refunded";
         }
 
         function parseAmountToCents(value) {
@@ -343,14 +425,70 @@
           const customers = readCustomers();
           const tasks = readTasks();
           const appointments = readAppointments();
+          const businessMode = readBusinessMode();
+          const employees = readEmployees().filter((employee) => employee?.isActive);
+          const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
+          let employeeFilterId = readEmployeeFilterId();
+          if (employeeFilterId && !employeeById.has(employeeFilterId)) {
+            employeeFilterId = "";
+            writeEmployeeFilterId("");
+          }
+
+          const shouldShowEmployeeFilter = businessMode === BUSINESS_MODES.company
+            && Boolean(elements.employeeFilterRow && elements.employeeFilter)
+            && employees.length > 0;
+
+          if (elements.employeeFilterRow) {
+            elements.employeeFilterRow.hidden = !shouldShowEmployeeFilter;
+          }
+
+          if (shouldShowEmployeeFilter && elements.employeeFilter) {
+            elements.employeeFilter.innerHTML = [
+              `<option value="">All employees</option>`,
+              ...employees.map((employee) => `<option value="${escapeHtml(employee.id)}">${escapeHtml(employee.name || "Employee")}</option>`)
+            ].join("");
+            elements.employeeFilter.value = employeeFilterId;
+          }
+
           const customerById = new Map(customers.map((customer) => [customer?.id, customer]));
           const taskById = new Map(tasks.map((task) => [task?.id, task]));
+          let billing = null;
+          let documents = [];
+          let payments = [];
+          let docsById = new Map();
+          let docsBySource = new Map();
+
+          try {
+            billing = window.CalApptBilling || null;
+            billing?.ensureMigrationFromAppointments?.();
+            documents = billing?.readDocuments?.() || [];
+            payments = billing?.readPayments?.() || [];
+            docsById = new Map(documents.map((doc) => [doc.id, doc]));
+            docsBySource = new Map(
+              documents
+                .filter((doc) => doc?.sourceType && doc?.sourceId)
+                .map((doc) => [`${doc.sourceType}:${doc.sourceId}`, doc])
+            );
+          } catch {}
+
+          const getDocumentForAppointment = (appointment) => {
+            if (!billing || !appointment) return null;
+            const linkedId = String(appointment?.billingDocumentId || appointment?.billingDocId || appointment?.invoiceId || "").trim();
+            return (linkedId ? docsById.get(linkedId) : null) || docsBySource.get(`appointment:${appointment.id}`) || null;
+          };
 
           const { startKey, endKey } = getMonthRangeKeys(visibleMonthStart);
           if (elements.monthLabel) elements.monthLabel.textContent = formatMonthYear(visibleMonthStart);
 
+          const matchesEmployeeFilter = (appointment) => {
+            if (!employeeFilterId) return true;
+            return normalizeEmployeeId(appointment?.employeeId) === employeeFilterId;
+          };
+
           const monthAppointments = appointments
             .filter((appointment) => appointment?.entryType === "customer")
+            .filter(isAppointmentBillableByStatus)
+            .filter(matchesEmployeeFilter)
             .filter((appointment) => appointment?.dateKey >= startKey && appointment?.dateKey <= endKey)
             .slice()
             .sort((a, b) => {
@@ -361,14 +499,22 @@
 
           const now = new Date();
           const totals = monthAppointments.reduce((acc, appointment) => {
-            const cents = normalizeAmountCents(appointment?.amountCents);
-            if (!cents) return acc;
-            acc.billed += cents;
-            if (appointment?.isPaid) {
-              acc.received += cents;
-            } else {
-              if (isAppointmentPast(appointment, now)) acc.receivables += cents;
-              else acc.future += cents;
+            const doc = getDocumentForAppointment(appointment);
+            const total = billing && doc
+              ? normalizeAmountCents(billing.computeDocumentTotalCents(doc))
+              : normalizeAmountCents(appointment?.amountCents);
+            if (!total) return acc;
+
+            const balance = billing && doc
+              ? normalizeAmountCents(billing.computeDocumentBalanceCents(doc, payments))
+              : (appointment?.isPaid ? 0 : total);
+            const paid = Math.max(0, total - balance);
+
+            acc.billed += total;
+            acc.received += paid;
+            if (balance > 0) {
+              if (isAppointmentPast(appointment, now)) acc.receivables += balance;
+              else acc.future += balance;
             }
             return acc;
           }, { billed: 0, received: 0, receivables: 0, future: 0 });
@@ -377,8 +523,16 @@
           const ytdStartKey = `${year}-01-01`;
           const ytdBilled = appointments
             .filter((appointment) => appointment?.entryType === "customer")
+            .filter(isAppointmentBillableByStatus)
+            .filter(matchesEmployeeFilter)
             .filter((appointment) => appointment?.dateKey >= ytdStartKey && appointment?.dateKey <= endKey)
-            .reduce((acc, appointment) => acc + normalizeAmountCents(appointment?.amountCents), 0);
+            .reduce((acc, appointment) => {
+              const doc = getDocumentForAppointment(appointment);
+              const total = billing && doc
+                ? normalizeAmountCents(billing.computeDocumentTotalCents(doc))
+                : normalizeAmountCents(appointment?.amountCents);
+              return acc + total;
+            }, 0);
 
           if (elements.received) elements.received.textContent = formatMoney(totals.received);
           if (elements.receivables) elements.receivables.textContent = formatMoney(totals.receivables);
@@ -406,15 +560,24 @@
             const day = parseDateKey(appointment.dateKey);
             const dayLabel = day ? `${formatWeekday(day)}, ${formatMonthDay(day)}` : String(appointment.dateKey || "");
             const timeLabel = `${formatMinutes(appointment.startMinutes)} - ${formatMinutes(appointment.endMinutes)}`;
-            const amountCents = normalizeAmountCents(appointment.amountCents);
-            const paid = Boolean(appointment.isPaid);
-            const itemLabel = `${dayLabel} ${timeLabel} ${name}`;
+            const employee = businessMode === BUSINESS_MODES.company ? employeeById.get(normalizeEmployeeId(appointment.employeeId)) : null;
+            const employeeLabel = employee ? employee.name : (businessMode === BUSINESS_MODES.company ? "Unassigned" : "");
+            const metaEmployee = employeeLabel ? ` &middot; ${escapeHtml(employeeLabel)}` : "";
+            const doc = getDocumentForAppointment(appointment);
+            const amountCents = billing && doc
+              ? normalizeAmountCents(billing.computeDocumentTotalCents(doc))
+              : normalizeAmountCents(appointment.amountCents);
+            const balance = billing && doc
+              ? normalizeAmountCents(billing.computeDocumentBalanceCents(doc, payments))
+              : (appointment?.isPaid ? 0 : amountCents);
+            const paid = amountCents > 0 && balance === 0;
+            const itemLabel = `${dayLabel} ${timeLabel} ${name}${employeeLabel ? ` (${employeeLabel})` : ""}`;
 
             return `
               <article class="payments-item" data-appointment-id="${escapeHtml(appointment.id)}" aria-label="${escapeHtml(itemLabel)}">
                 <div class="payments-item-main">
                   <strong class="payments-item-title">${escapeHtml(name)}</strong>
-                  <div class="payments-item-meta">${escapeHtml(dayLabel)} &middot; ${escapeHtml(timeLabel)}</div>
+                  <div class="payments-item-meta">${escapeHtml(dayLabel)} &middot; ${escapeHtml(timeLabel)}${metaEmployee}</div>
                 </div>
                 <div class="payments-item-controls">
                   <label class="payments-amount">
@@ -450,25 +613,164 @@
           }).join("");
         }
 
-        function updateAppointmentField(appointmentId, field, value) {
+        function getBillingData() {
+          const billing = window.CalApptBilling || null;
+          if (!billing) {
+            return {
+              billing: null,
+              documents: [],
+              payments: [],
+              docsById: new Map(),
+              docsBySource: new Map()
+            };
+          }
+
+          try {
+            billing.ensureMigrationFromAppointments?.();
+          } catch {}
+
+          const documents = billing.readDocuments?.() || [];
+          const payments = billing.readPayments?.() || [];
+          const docsById = new Map(documents.map((doc) => [doc.id, doc]));
+          const docsBySource = new Map(
+            documents
+              .filter((doc) => doc?.sourceType && doc?.sourceId)
+              .map((doc) => [`${doc.sourceType}:${doc.sourceId}`, doc])
+          );
+
+          return { billing, documents, payments, docsById, docsBySource };
+        }
+
+        function getDocumentForAppointment(appointment, billingData) {
+          if (!billingData?.billing || !appointment) return null;
+          const linkedId = String(appointment?.billingDocumentId || appointment?.billingDocId || appointment?.invoiceId || "").trim();
+          return (linkedId ? billingData.docsById.get(linkedId) : null) || billingData.docsBySource.get(`appointment:${appointment.id}`) || null;
+        }
+
+        function updateBillingForAppointment(appointmentId, field, value) {
           const appointments = readAppointments();
           const index = appointments.findIndex((entry) => entry?.id === appointmentId);
           if (index === -1) return;
+          const appointment = appointments[index];
+          if (!appointment || appointment.entryType !== "customer") return;
 
-          const current = appointments[index] || {};
-          const next = { ...current };
-
-          if (field === "amount") {
-            next.amountCents = parseAmountToCents(value);
-            if (!next.amountCents) next.isPaid = false;
-          } else if (field === "paid") {
-            next.isPaid = Boolean(value);
-          } else {
+          const billingData = getBillingData();
+          if (!billingData.billing) {
+            const next = { ...appointment };
+            if (field === "amount") {
+              next.amountCents = parseAmountToCents(value);
+              if (!next.amountCents) next.isPaid = false;
+            } else if (field === "paid") {
+              next.isPaid = Boolean(value);
+            } else {
+              return;
+            }
+            appointments[index] = next;
+            if (writeAppointments(appointments)) render();
             return;
           }
 
-          appointments[index] = next;
-          if (writeAppointments(appointments)) render();
+          const billing = billingData.billing;
+          let documents = billingData.documents.slice();
+          let payments = billingData.payments.slice();
+          let doc = getDocumentForAppointment(appointment, billingData);
+
+          if (field === "amount") {
+            const nextAmountCents = parseAmountToCents(value);
+            if (!doc && nextAmountCents <= 0) {
+              const nextAppointment = { ...appointment, amountCents: 0, isPaid: false };
+              appointments[index] = nextAppointment;
+              if (writeAppointments(appointments)) render();
+              return;
+            }
+
+            if (!doc) {
+              doc = billing.normalizeDocument({
+                docType: "invoice",
+                status: "sent",
+                customerId: String(appointment.entryId || "").trim(),
+                sourceType: "appointment",
+                sourceId: String(appointment.id || "").trim(),
+                issueDateKey: String(appointment.dateKey || ""),
+                dueDateKey: String(appointment.dateKey || ""),
+                lineItems: [
+                  { description: "Appointment", quantity: 1, unitPriceCents: nextAmountCents }
+                ],
+                note: String(appointment.note || "").trim()
+              });
+              documents.push(doc);
+            } else {
+              const lineItems = Array.isArray(doc.lineItems) ? doc.lineItems.slice() : [];
+              const primary = lineItems[0] ? billing.normalizeLineItem(lineItems[0]) : billing.normalizeLineItem({ description: "Appointment" });
+              primary.unitPriceCents = nextAmountCents;
+              primary.quantity = 1;
+              const nextStatus = nextAmountCents > 0 ? (doc.status || "sent") : "void";
+              const nextDoc = billing.normalizeDocument({
+                ...doc,
+                status: nextStatus === "void" ? "void" : (doc.status || "sent"),
+                lineItems: [primary, ...lineItems.slice(1)]
+              });
+              documents = documents.map((entry) => entry.id === doc.id ? nextDoc : entry);
+              doc = nextDoc;
+            }
+
+            if (nextAmountCents <= 0) {
+              payments = payments.filter((payment) => payment?.documentId !== doc.id);
+              doc = billing.normalizeDocument({ ...doc, status: "void" });
+              documents = documents.map((entry) => entry.id === doc.id ? doc : entry);
+            } else if (String(doc.status || "") === "void") {
+              // Leave manually-voided documents void unless user explicitly changes status elsewhere.
+            }
+
+            const wroteDocs = billing.writeDocuments(documents);
+            if (!wroteDocs) return;
+            const wrotePayments = billing.writePayments(payments);
+            if (!wrotePayments) return;
+            billing.syncAppointmentsFromBilling?.();
+            render();
+            return;
+          }
+
+          if (field === "paid") {
+            if (!doc) return;
+
+            const markPaid = Boolean(value);
+            if (!markPaid) {
+              payments = payments.filter((payment) => payment?.documentId !== doc.id);
+              const nextDoc = billing.normalizeDocument({ ...doc, status: String(doc.status || "") === "void" ? "void" : "sent" });
+              documents = documents.map((entry) => entry.id === doc.id ? nextDoc : entry);
+              const wroteDocs = billing.writeDocuments(documents);
+              if (!wroteDocs) return;
+              const wrotePayments = billing.writePayments(payments);
+              if (!wrotePayments) return;
+              billing.syncAppointmentsFromBilling?.();
+              render();
+              return;
+            }
+
+            const total = normalizeAmountCents(billing.computeDocumentTotalCents(doc));
+            if (!total) return;
+            const balance = normalizeAmountCents(billing.computeDocumentBalanceCents(doc, payments));
+            if (balance <= 0) return;
+
+            payments.push(billing.normalizePayment({
+              documentId: doc.id,
+              customerId: doc.customerId,
+              dateKey: formatDateKey(new Date()),
+              amountCents: balance,
+              note: "Marked paid"
+            }));
+
+            const nextDoc = billing.normalizeDocument({ ...doc, status: "paid" });
+            documents = documents.map((entry) => entry.id === doc.id ? nextDoc : entry);
+
+            const wroteDocs = billing.writeDocuments(documents);
+            if (!wroteDocs) return;
+            const wrotePayments = billing.writePayments(payments);
+            if (!wrotePayments) return;
+            billing.syncAppointmentsFromBilling?.();
+            render();
+          }
         }
 
         elements.prevBtn?.addEventListener("click", () => {
@@ -480,6 +782,13 @@
           render();
         });
 
+        elements.employeeFilter?.addEventListener("change", (event) => {
+          const target = event.target;
+          const nextId = target?.value || "";
+          writeEmployeeFilterId(nextId);
+          render();
+        });
+
         elements.list?.addEventListener("change", (event) => {
           const target = event.target;
           const field = target?.getAttribute?.("data-payment-field") || "";
@@ -487,11 +796,11 @@
           if (!field || !appointmentId) return;
 
           if (field === "paid") {
-            updateAppointmentField(appointmentId, field, Boolean(target.checked));
+            updateBillingForAppointment(appointmentId, field, Boolean(target.checked));
             return;
           }
 
-          updateAppointmentField(appointmentId, field, target.value || "");
+          updateBillingForAppointment(appointmentId, field, target.value || "");
         });
 
         render();

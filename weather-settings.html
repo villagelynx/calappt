@@ -18,10 +18,10 @@
     <div class="page-shell">
       <header class="topbar">
         <a class="topbar-home-link" href="./index.html" aria-label="Back to Calendar">
-          <img src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
+          <img data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
         </a>
         <div class="topbar-copy">
-          <p class="eyebrow">CalAppt</p>
+          <p class="eyebrow" data-brand-name="true">CalAppt</p>
           <h1>Weather Settings</h1>
           <p class="lede">Set a city to show the weekly forecast in the schedule header.</p>
         </div>
@@ -44,6 +44,7 @@
               <span>City</span>
               <input id="weatherCityInput" type="text" placeholder="Example: Vancouver, BC">
             </label>
+            <p class="custom-fields-hint">Tip: When you save a city, CalAppt can auto-fill a matching time zone in <a class="customer-contact-link" href="./time-settings.html">Time settings</a>.</p>
             <div class="customer-form-actions">
               <button id="weatherClearBtn" class="ghost-button danger-button" type="button">Turn Off Weather</button>
               <div class="customer-form-actions-right">
@@ -56,8 +57,10 @@
       </main>
     </div>
 
+    <script src="./branding.js"></script>
     <script>
       (function () {
+        const branding = window.CalApptBranding || null;
         const STORAGE_KEY = "coach_appointment_calendar_weather_city";
         const form = document.getElementById("weatherSettingsForm");
         const input = document.getElementById("weatherCityInput");
@@ -88,11 +91,35 @@
         }
         setStatus("Saved city is stored on this device.");
 
-        form?.addEventListener("submit", (event) => {
+        async function maybeDefaultTimeZoneFromCity(city) {
+          const nextCity = String(city || "").trim();
+          if (!nextCity || !branding?.readSettings || !branding?.writeSettings) return;
+          try {
+            const current = branding.readSettings();
+            const existing = String(current?.timeZone || "").trim();
+            if (existing) return;
+            const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(nextCity)}&count=1&language=en&format=json`;
+            const response = await fetch(url);
+            if (!response.ok) return;
+            const data = await response.json();
+            const result = data?.results?.[0];
+            const tz = String(result?.timezone || "").trim();
+            if (!tz) return;
+            const update = branding.writeSettings({ ...current, timeZone: tz });
+            if (update?.ok) {
+              try {
+                branding.applyBranding?.(update.settings);
+              } catch {}
+            }
+          } catch {}
+        }
+
+        form?.addEventListener("submit", async (event) => {
           event.preventDefault();
           const nextCity = (input?.value || "").trim();
           writeCity(nextCity);
           setStatus(nextCity ? `Saved: ${nextCity}` : "Weather turned off.");
+          await maybeDefaultTimeZoneFromCity(nextCity);
         });
 
         clearBtn?.addEventListener("click", () => {

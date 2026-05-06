@@ -4,6 +4,9 @@
     sports: "coach_appointment_calendar_sports",
     tasks: "coach_appointment_calendar_tasks",
     appointments: "coach_appointment_calendar_appointments",
+    employees: "coach_appointment_calendar_employees",
+    businessMode: "coach_appointment_calendar_business_mode",
+    selectedEmployeeId: "coach_appointment_calendar_selected_employee_id",
     weatherCity: "coach_appointment_calendar_weather_city",
     userEmail: "coach_appointment_calendar_user_email",
     autoBackups: "coach_appointment_calendar_auto_backups",
@@ -19,13 +22,30 @@
     disabled: "coach_appointment_calendar_demo_disabled"
   };
 
+  const BRANDING = window.CalApptBranding || null;
+  const BRAND_SETTINGS = (() => {
+    try {
+      return BRANDING?.readSettings?.() || null;
+    } catch {
+      return null;
+    }
+  })();
+  const BRAND_BUSINESS_NAME = BRANDING?.getBusinessName?.(BRAND_SETTINGS) || "CalAppt";
+  const BRAND_LOGO_SRC = String(BRAND_SETTINGS?.logoDataUrl || "").trim() || "./apple-touch-icon.png";
+
+  const TEMPLATE_KEYS = {
+    selected: "coach_appointment_calendar_business_template",
+    nudgeDismissed: "coach_appointment_calendar_business_template_nudge_dismissed",
+    customTemplates: "coach_appointment_calendar_custom_business_templates"
+  };
+
   const DEFAULT_CUSTOMERS = [
-    { id: "c1", name: "Ava Reynolds", sportId: "s1", cell: "604-555-0141", email: "ava.reynolds@example.com", note: "Tuesday serve tune-up", isSample: true },
-    { id: "c2", name: "Mason Carter", sportId: "s1", cell: "604-555-0177", email: "mason.carter@example.com", note: "Beginner forehand block", isSample: true },
-    { id: "c3", name: "Lila Thompson", sportId: "s2", cell: "604-555-0128", email: "lila.thompson@example.com", note: "Private footwork session", isSample: true },
-    { id: "c4", name: "Noah Patel", sportId: "s3", cell: "604-555-0194", email: "noah.patel@example.com", note: "Match prep lesson", isSample: true },
-    { id: "c5", name: "Chloe Nguyen", sportId: "s4", cell: "604-555-0116", email: "chloe.nguyen@example.com", note: "Backhand confidence rebuild", isSample: true },
-    { id: "c6", name: "Ethan Brooks", sportId: "s1", cell: "604-555-0182", email: "ethan.brooks@example.com", note: "Junior high-performance hour", isSample: true }
+    { id: "c1", name: "Ava Reynolds", sportId: "s1", cell: "604-555-0141", email: "ava.reynolds@example.com", note: "Weekly session", isSample: true },
+    { id: "c2", name: "Mason Carter", sportId: "s1", cell: "604-555-0177", email: "mason.carter@example.com", note: "New client intake", isSample: true },
+    { id: "c3", name: "Lila Thompson", sportId: "s2", cell: "604-555-0128", email: "lila.thompson@example.com", note: "On-site consult", isSample: true },
+    { id: "c4", name: "Noah Patel", sportId: "s3", cell: "604-555-0194", email: "noah.patel@example.com", note: "Project review", isSample: true },
+    { id: "c5", name: "Chloe Nguyen", sportId: "s4", cell: "604-555-0116", email: "chloe.nguyen@example.com", note: "Recurring appointment", isSample: true },
+    { id: "c6", name: "Ethan Brooks", sportId: "s1", cell: "604-555-0182", email: "ethan.brooks@example.com", note: "Priority follow-up", isSample: true }
   ];
   const DEFAULT_SPORTS = [
     { id: "s1", name: "Tennis", iconKey: "tennis", color: "#49dcb1" },
@@ -44,6 +64,13 @@
     { value: "fitness", label: "Fitness" }
   ];
   const TASK_COLOR = "#8fd4ff";
+  const BUSINESS_MODES = {
+    solo: "solo",
+    company: "company"
+  };
+  const EMPLOYEE_LIMIT = 20;
+  const EMPLOYEE_COLUMNS_PER_PAGE = 6;
+  const EMPLOYEE_COLOR_PALETTE = ["#49dcb1", "#8fd4ff", "#ffb84d", "#6fb8ff", "#f484c4", "#ffd400", "#9b8cff", "#ff7d7d"];
   const DRAWER_NEW_CUSTOMER_VALUE = "__new_customer__";
   const MOBILE_BREAKPOINT = 780;
   const mobileMediaQuery = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT}px)`);
@@ -155,6 +182,8 @@
     mobileNextDayBtn: document.getElementById("mobileNextDayBtn"),
     mobileViewKicker: document.getElementById("mobileViewKicker"),
     mobileViewSelect: document.getElementById("mobileViewSelect"),
+    mobileEmployeeSelectLabel: document.getElementById("mobileEmployeeSelectLabel"),
+    mobileEmployeeSelect: document.getElementById("mobileEmployeeSelect"),
     mobileCityLabel: document.getElementById("mobileCityLabel"),
     mobileDayViewBtn: document.getElementById("mobileDayViewBtn"),
     mobileWeekViewBtn: document.getElementById("mobileWeekViewBtn"),
@@ -189,11 +218,21 @@
     drawerSubjectPicker: document.getElementById("drawerSubjectPicker"),
     drawerNewCustomerField: document.getElementById("drawerNewCustomerField"),
     drawerNewCustomerName: document.getElementById("drawerNewCustomerName"),
+    appointmentEmployeeField: document.getElementById("appointmentEmployeeField"),
+    appointmentEmployeeId: document.getElementById("appointmentEmployeeId"),
     drawerTitle: document.getElementById("drawerTitle"),
     startTime: document.getElementById("startTime"),
     endTime: document.getElementById("endTime"),
+    appointmentSportField: document.getElementById("appointmentSportField"),
+    appointmentSportId: document.getElementById("appointmentSportId"),
     court: document.getElementById("court"),
+    appointmentLocationMode: document.getElementById("appointmentLocationMode"),
+    appointmentLocationAddress: document.getElementById("appointmentLocationAddress"),
+    appointmentTravelMinutes: document.getElementById("appointmentTravelMinutes"),
+    appointmentBufferMinutes: document.getElementById("appointmentBufferMinutes"),
+    appointmentStatus: document.getElementById("appointmentStatus"),
     appointmentNote: document.getElementById("appointmentNote"),
+    appointmentAmountLabel: document.getElementById("appointmentAmountLabel"),
     appointmentAmount: document.getElementById("appointmentAmount"),
     appointmentPaid: document.getElementById("appointmentPaid"),
     appointmentContactActions: document.getElementById("appointmentContactActions"),
@@ -202,12 +241,45 @@
     appointmentEmailBtn: document.getElementById("appointmentEmailBtn")
   };
 
+  function maybeNudgeBusinessTemplate() {
+    if (!document.body?.classList?.contains?.("page-home")) return;
+    try {
+      const dismissed = window.localStorage.getItem(TEMPLATE_KEYS.nudgeDismissed) === "1";
+      if (dismissed) return;
+      const selected = window.localStorage.getItem(TEMPLATE_KEYS.selected) || "";
+      if (selected) {
+        window.localStorage.setItem(TEMPLATE_KEYS.nudgeDismissed, "1");
+        return;
+      }
+
+      const shouldOpen = window.confirm("Want to choose a business template to preload service types? (Trainer, Handyman, Cleaner, Tutor, etc.)");
+      window.localStorage.setItem(TEMPLATE_KEYS.nudgeDismissed, "1");
+      if (shouldOpen) {
+        window.location.href = "./business-templates.html";
+      }
+    } catch {}
+  }
+
   maybeSeedDemoData();
+  try {
+    window.CalApptBilling?.ensureMigrationFromAppointments();
+  } catch {}
+
+  if (elements.appointmentAmountLabel) {
+    const currencyCode = String(BRAND_SETTINGS?.currency || "").trim().toUpperCase();
+    elements.appointmentAmountLabel.textContent = currencyCode ? `Payment (${currencyCode})` : "Payment";
+  }
+
+  maybeNudgeBusinessTemplate();
 
   let customers = readCustomers();
   let sports = readSports();
   let tasks = readTasks();
   let appointments = readAppointments();
+  let employees = readEmployees();
+  let businessMode = readBusinessMode();
+  let selectedEmployeeId = readSelectedEmployeeId();
+  let companyDayEmployeePage = 0;
   let visibleWeekStart = getStartOfWeek(new Date());
   let visibleMonthStart = getStartOfMonth(new Date());
   let monthSelectedDateKey = formatDateKey(new Date());
@@ -264,9 +336,17 @@
   init();
 
   function init() {
+    if (!employees.some((employee) => employee.id === selectedEmployeeId)) {
+      const fallback = employees.find((employee) => employee.isActive) || employees[0] || null;
+      if (fallback?.id) {
+        writeSelectedEmployeeId(fallback.id);
+      }
+    }
+
     populateTimeSelect(elements.startTime);
     populateTimeSelect(elements.endTime);
     populateSportIconSelect(elements.sportIconKey);
+    populateEmployeeSelect(elements.appointmentEmployeeId, { includeArchived: true });
     if (elements.weatherCity) {
       elements.weatherCity.value = weatherState.city;
     }
@@ -316,6 +396,7 @@
     elements.agendaBtn?.addEventListener("click", handleAgendaButtonClick);
     elements.mobileAgendaBtn?.addEventListener("click", handleAgendaButtonClick);
     elements.mobileViewSelect?.addEventListener("change", handleMobileViewSelectChange);
+    elements.mobileEmployeeSelect?.addEventListener("change", handleMobileEmployeeSelectChange);
     elements.closeManageDrawerBtn?.addEventListener("click", closeManageDrawer);
     elements.menuBtn?.addEventListener("click", openMenuDrawer);
     elements.addBtn?.addEventListener("click", handleQuickAddClick);
@@ -369,6 +450,14 @@
     elements.startTime?.addEventListener("change", updateAppointmentContactActions);
     elements.endTime?.addEventListener("change", updateAppointmentContactActions);
     elements.court?.addEventListener("input", updateAppointmentContactActions);
+    elements.appointmentLocationMode?.addEventListener("change", () => {
+      syncLocationModeControls();
+      updateAppointmentContactActions();
+    });
+    elements.appointmentLocationAddress?.addEventListener("input", updateAppointmentContactActions);
+    elements.appointmentTravelMinutes?.addEventListener("input", updateAppointmentContactActions);
+    elements.appointmentBufferMinutes?.addEventListener("input", updateAppointmentContactActions);
+    elements.appointmentStatus?.addEventListener("change", updateAppointmentContactActions);
     elements.appointmentAmount?.addEventListener("input", updateAppointmentContactActions);
     elements.appointmentPaid?.addEventListener("change", updateAppointmentContactActions);
     elements.closeDrawerBtn?.addEventListener("click", closeDrawer);
@@ -409,6 +498,7 @@
     renderTasks();
     renderLeftPanel();
     renderWeatherStatus();
+    renderMobileEmployeeSelect();
     renderMobileDayBar();
     renderCalendar();
     updateNowIndicator();
@@ -580,7 +670,19 @@
     if (elements.customerSportId) {
       const selectedSportId = elements.customerSportId.value;
       elements.customerSportId.innerHTML = [
-        `<option value="">No sport selected</option>`,
+        `<option value="">No service type selected</option>`,
+        ...sports.map((sport) => `
+          <option value="${escapeHtml(sport.id)}" ${sport.id === selectedSportId ? "selected" : ""}>
+            ${escapeHtml(sport.name)}
+          </option>
+        `)
+      ].join("");
+    }
+
+    if (elements.appointmentSportId) {
+      const selectedSportId = elements.appointmentSportId.value;
+      elements.appointmentSportId.innerHTML = [
+        `<option value="">No service type selected</option>`,
         ...sports.map((sport) => `
           <option value="${escapeHtml(sport.id)}" ${sport.id === selectedSportId ? "selected" : ""}>
             ${escapeHtml(sport.name)}
@@ -596,7 +698,7 @@
     if (!elements.sportTable) return;
 
     if (!sports.length) {
-      elements.sportTable.innerHTML = `<div class="appointment-empty">Add a sport here, then assign it to customers so the icon shows automatically on calendar events.</div>`;
+      elements.sportTable.innerHTML = `<div class="appointment-empty">Add a service type here, then assign it to customers so the icon shows automatically on calendar events.</div>`;
       return;
     }
 
@@ -910,6 +1012,22 @@
   function renderCalendar() {
     if (!elements.calendarGrid) return;
 
+    if (businessMode === BUSINESS_MODES.company && (mobileViewMode === MOBILE_VIEW_MODES.day || mobileViewMode === MOBILE_VIEW_MODES.week)) {
+      elements.calendarGrid.classList.remove("is-month-view");
+      const shouldUseSingleColumnDayLayout = isMobileLayout() && mobileViewMode === MOBILE_VIEW_MODES.day;
+      elements.calendarGrid.classList.toggle("is-mobile-day-view", shouldUseSingleColumnDayLayout);
+      elements.calendarGrid.innerHTML = mobileViewMode === MOBILE_VIEW_MODES.day
+        ? renderCompanyDayView()
+        : renderCompanyWeekView();
+
+      Array.from(elements.calendarGrid.querySelectorAll(".time-slot")).forEach((slot) => {
+        slot.addEventListener("dragover", handleTimeSlotDragOver);
+        slot.addEventListener("dragleave", handleTimeSlotDragLeave);
+        slot.addEventListener("drop", handleTimeSlotDrop);
+      });
+      return;
+    }
+
     if (mobileViewMode === MOBILE_VIEW_MODES.agenda) {
       elements.calendarGrid.classList.remove("is-month-view");
       elements.calendarGrid.classList.remove("is-mobile-day-view");
@@ -963,7 +1081,7 @@
     }
 
     const scheduleCornerMarkup = showMobileDayCornerLogo
-      ? `<div class="schedule-corner"><img class="schedule-corner-logo" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="68" height="68" decoding="sync" draggable="false"><span>Time</span></div>`
+      ? `<div class="schedule-corner"><img class="schedule-corner-logo" data-brand-logo="true" src="${escapeHtml(BRAND_LOGO_SRC)}" alt="" aria-hidden="true" width="68" height="68" decoding="sync" draggable="false"><span>Time</span></div>`
       : `<div class="schedule-corner">Time</div>`;
     elements.calendarGrid.innerHTML = `
       <div class="schedule-board">
@@ -1162,9 +1280,8 @@
                    const title = appointment.entryType === "customer"
                      ? (formatNameSurnameFirst(meta.name) || meta.name)
                      : meta.name;
-                   const court = String(appointment.court || "").trim();
                    const note = appointment.note || meta.note || "";
-                   const detail = [court ? `Court: ${court}` : "", note].filter(Boolean).join(" \u00B7 ");
+                   const detail = buildAppointmentDetailText(appointment, note);
                    const timeLabel = `${formatMinutes(appointment.startMinutes)} - ${formatMinutes(appointment.endMinutes)}`;
                    const moneyBadge = renderAppointmentMoneyBadge(appointment);
                    return `
@@ -1391,6 +1508,22 @@
     elements.mobileDayLabel.textContent = rangeLabel;
   }
 
+  function renderMobileEmployeeSelect() {
+    if (!elements.mobileEmployeeSelect || !elements.mobileEmployeeSelectLabel) return;
+
+    const activeEmployees = employees.filter((employee) => employee.isActive).slice(0, EMPLOYEE_LIMIT);
+    const shouldShow = isMobileLayout()
+      && businessMode === BUSINESS_MODES.company
+      && mobileViewMode === MOBILE_VIEW_MODES.day
+      && activeEmployees.length > 1;
+
+    elements.mobileEmployeeSelectLabel.hidden = !shouldShow;
+    if (!shouldShow) return;
+
+    populateEmployeeSelect(elements.mobileEmployeeSelect, { includeArchived: false });
+    elements.mobileEmployeeSelect.value = resolveEmployeeId(selectedEmployeeId);
+  }
+
   function renderScheduleHeader(day) {
     const weather = weatherState.dailyByDate[formatDateKey(day)];
     const isDayMode = mobileViewMode === MOBILE_VIEW_MODES.day;
@@ -1615,6 +1748,285 @@
     `;
   }
 
+  function formatDurationShort(minutes) {
+    const total = Math.max(0, Math.round(Number(minutes) || 0));
+    if (total <= 0) return "0m";
+    if (total < 60) return `${total}m`;
+    const hours = Math.floor(total / 60);
+    const mins = total % 60;
+    return mins ? `${hours}h ${mins}m` : `${hours}h`;
+  }
+
+  function getCompanyCalendarEmployees() {
+    const active = employees.filter((employee) => employee.isActive).slice(0, EMPLOYEE_LIMIT);
+    return (active.length ? active : employees.slice(0, EMPLOYEE_LIMIT)).slice();
+  }
+
+  function getCompanyDayEmployeePageInfo() {
+    const list = getCompanyCalendarEmployees();
+    const totalCount = list.length;
+    const shouldUseSingleColumnDayLayout = isMobileLayout() && mobileViewMode === MOBILE_VIEW_MODES.day;
+
+    if (shouldUseSingleColumnDayLayout) {
+      const selected = list.find((employee) => employee.id === selectedEmployeeId) || list[0] || null;
+      const visibleEmployees = selected ? [selected] : [];
+      return {
+        visibleEmployees,
+        placeholders: Math.max(0, 1 - visibleEmployees.length),
+        pageIndex: 0,
+        pageCount: visibleEmployees.length ? 1 : 0,
+        pageSize: 1,
+        totalCount,
+        showingStart: visibleEmployees.length ? 1 : 0,
+        showingEnd: visibleEmployees.length ? 1 : 0,
+        isSingleColumn: true
+      };
+    }
+
+    const pageSize = EMPLOYEE_COLUMNS_PER_PAGE;
+    const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
+    companyDayEmployeePage = Math.max(0, Math.min(companyDayEmployeePage, pageCount - 1));
+    const startIndex = companyDayEmployeePage * pageSize;
+    const visibleEmployees = list.slice(startIndex, startIndex + pageSize);
+    const placeholders = Math.max(0, pageSize - visibleEmployees.length);
+    const showingStart = totalCount ? startIndex + 1 : 0;
+    const showingEnd = Math.min(totalCount, startIndex + pageSize);
+
+    return {
+      visibleEmployees,
+      placeholders,
+      pageIndex: companyDayEmployeePage,
+      pageCount,
+      pageSize,
+      totalCount,
+      showingStart,
+      showingEnd,
+      isSingleColumn: false
+    };
+  }
+
+  function getEmployeeBillableMinutesForDate(employeeId, dateKey) {
+    const id = String(employeeId || "").trim();
+    const key = String(dateKey || "").trim();
+    if (!id || !key) return 0;
+    return appointments
+      .filter((appointment) => appointment.dateKey === key)
+      .filter((appointment) => resolveEmployeeId(appointment.employeeId) === id)
+      .filter((appointment) => appointment.entryType === "customer")
+      .filter((appointment) => isAppointmentBillableByStatus(appointment))
+      .reduce((sum, appointment) => sum + Math.max(0, (appointment.endMinutes - appointment.startMinutes)), 0);
+  }
+
+  function getEmployeeBillableMinutesForWeek(employeeId, weekStart) {
+    const id = String(employeeId || "").trim();
+    if (!id) return 0;
+    const startKey = formatDateKey(weekStart);
+    const endKey = formatDateKey(addDays(weekStart, 6));
+    return appointments
+      .filter((appointment) => appointment.dateKey >= startKey && appointment.dateKey <= endKey)
+      .filter((appointment) => resolveEmployeeId(appointment.employeeId) === id)
+      .filter((appointment) => appointment.entryType === "customer")
+      .filter((appointment) => isAppointmentBillableByStatus(appointment))
+      .reduce((sum, appointment) => sum + Math.max(0, (appointment.endMinutes - appointment.startMinutes)), 0);
+  }
+
+  function renderCompanyEmployeeHeader(employee, dateKey) {
+    const minutes = getEmployeeBillableMinutesForDate(employee.id, dateKey);
+    const color = employee.color || "#49dcb1";
+    const hoursLabel = minutes > 0 ? formatDurationShort(minutes) : "";
+    return `
+      <div class="schedule-employee-head" data-employee-id="${escapeHtml(employee.id)}">
+        <span class="schedule-employee-dot" style="background:${escapeHtml(color)}"></span>
+        <strong class="schedule-employee-name">${escapeHtml(employee.name)}</strong>
+        ${hoursLabel ? `<span class="schedule-employee-hours">${escapeHtml(hoursLabel)}</span>` : ""}
+      </div>
+    `;
+  }
+
+  function renderCompanyEmployeePlaceholderHeader() {
+    return `
+      <div class="schedule-employee-head is-placeholder" aria-hidden="true">
+        <span class="schedule-employee-placeholder">Empty</span>
+      </div>
+    `;
+  }
+
+  function renderCompanyEmployeeDayColumn(employee, day) {
+    const dateKey = formatDateKey(day);
+    const dayAppointments = appointments
+      .filter((appointment) => appointment.dateKey === dateKey)
+      .filter((appointment) => resolveEmployeeId(appointment.employeeId) === employee.id)
+      .sort((a, b) => a.startMinutes - b.startMinutes);
+
+    return `
+      <section class="schedule-day ${isToday(day) ? "is-today" : ""}" data-date-key="${escapeHtml(dateKey)}" data-employee-id="${escapeHtml(employee.id)}">
+        <div class="schedule-slot-column">
+          ${SCHEDULE_SLOTS.map((slot) => `
+            <button
+              class="time-slot ${slot.minutes % 60 === 0 ? "is-hour" : ""}"
+              type="button"
+              data-slot-action="open"
+              data-date-key="${escapeHtml(dateKey)}"
+              data-employee-id="${escapeHtml(employee.id)}"
+              data-start-minutes="${slot.minutes}"
+              aria-label="Schedule ${escapeHtml(employee.name)} on ${escapeHtml(formatWeekday(day))} at ${escapeHtml(formatMinutes(slot.minutes))}"
+            ></button>
+          `).join("")}
+        </div>
+        <div class="appointment-layer">
+          ${dayAppointments.map(renderTimedAppointment).join("")}
+        </div>
+        ${renderNowIndicator(day)}
+      </section>
+    `;
+  }
+
+  function renderCompanyEmployeePlaceholderDayColumn(day) {
+    const dateKey = formatDateKey(day);
+    return `
+      <section class="schedule-day is-placeholder" data-date-key="${escapeHtml(dateKey)}" aria-hidden="true">
+        <div class="schedule-slot-column">
+          ${SCHEDULE_SLOTS.map((slot) => `
+            <div class="time-slot-placeholder ${slot.minutes % 60 === 0 ? "is-hour" : ""}"></div>
+          `).join("")}
+        </div>
+      </section>
+    `;
+  }
+
+  function renderCompanyDayToolbar(pageInfo) {
+    if (pageInfo.isSingleColumn) return "";
+    const canPrev = pageInfo.pageIndex > 0;
+    const canNext = pageInfo.pageIndex < pageInfo.pageCount - 1;
+    const rangeLabel = pageInfo.totalCount
+      ? `Employees ${pageInfo.showingStart}\u2013${pageInfo.showingEnd} of ${pageInfo.totalCount}`
+      : "No employees yet";
+    return `
+      <div class="company-day-toolbar">
+        <div class="company-day-toolbar-group">
+          <button class="ghost-icon-button company-day-nav" type="button" data-company-day-nav="prev" ${canPrev ? "" : "disabled"} aria-label="Previous employees">\u2039</button>
+          <div class="company-day-toolbar-label">${escapeHtml(rangeLabel)}</div>
+          <button class="ghost-icon-button company-day-nav" type="button" data-company-day-nav="next" ${canNext ? "" : "disabled"} aria-label="Next employees">\u203A</button>
+        </div>
+        <a class="primary-button company-day-add" href="./employees.html">Add employee</a>
+      </div>
+    `;
+  }
+
+  function renderCompanyDayView() {
+    const day = getSelectedMobileDay();
+    const dateKey = formatDateKey(day);
+    const pageInfo = getCompanyDayEmployeePageInfo();
+    const visibleEmployees = pageInfo.visibleEmployees;
+
+    if (pageInfo.isSingleColumn && !visibleEmployees.length) {
+      return `<div class="appointment-empty">No employees yet. Open <a class="customer-contact-link" href="./employees.html">Employees</a> to add your team.</div>`;
+    }
+
+    const displayedColumns = pageInfo.isSingleColumn ? Math.max(1, visibleEmployees.length) : EMPLOYEE_COLUMNS_PER_PAGE;
+    elements.calendarGrid.style.setProperty("--slot-count", String(SCHEDULE_SLOTS.length));
+    elements.calendarGrid.style.setProperty("--slot-height", `${SLOT_HEIGHT}px`);
+    elements.calendarGrid.style.setProperty("--day-count", String(displayedColumns));
+
+    return `
+      <div class="schedule-board company-schedule-board">
+        ${renderCompanyDayToolbar(pageInfo)}
+        <div class="schedule-header company-schedule-header">
+          <div class="schedule-corner">Time</div>
+          ${visibleEmployees.map((employee) => renderCompanyEmployeeHeader(employee, dateKey)).join("")}
+          ${Array.from({ length: pageInfo.isSingleColumn ? 0 : pageInfo.placeholders }).map(renderCompanyEmployeePlaceholderHeader).join("")}
+        </div>
+        <div class="schedule-body company-schedule-body">
+          <div class="time-rail">
+            ${SCHEDULE_SLOTS.map(renderTimeLabel).join("")}
+          </div>
+          ${visibleEmployees.map((employee) => renderCompanyEmployeeDayColumn(employee, day)).join("")}
+          ${Array.from({ length: pageInfo.isSingleColumn ? 0 : pageInfo.placeholders }).map(() => renderCompanyEmployeePlaceholderDayColumn(day)).join("")}
+        </div>
+      </div>
+    `;
+  }
+
+  function renderCompanyWeekView() {
+    const days = Array.from({ length: 7 }, (_, index) => addDays(visibleWeekStart, index));
+    const visibleEmployees = employees.filter((employee) => employee.isActive).slice(0, EMPLOYEE_LIMIT);
+    if (!visibleEmployees.length) {
+      return `<div class="appointment-empty">No employees yet. Open <a class="customer-contact-link" href="./employees.html">Employees</a> to add your team.</div>`;
+    }
+
+    const dayHeaders = days.map((day) => {
+      const dateKey = formatDateKey(day);
+      return `
+        <div class="company-week-day-head" data-date-key="${escapeHtml(dateKey)}">
+          <span class="company-week-day-name">${escapeHtml(formatWeekday(day))}</span>
+          <span class="company-week-day-meta">${escapeHtml(formatMonthDay(day))}</span>
+        </div>
+      `;
+    }).join("");
+
+    const rows = visibleEmployees.map((employee) => {
+      const weekMinutes = getEmployeeBillableMinutesForWeek(employee.id, visibleWeekStart);
+      const weekHoursLabel = weekMinutes > 0 ? formatDurationShort(weekMinutes) : "0m";
+      const cells = days.map((day) => {
+        const dateKey = formatDateKey(day);
+        const dayAppointments = appointments
+          .filter((appointment) => appointment.dateKey === dateKey)
+          .filter((appointment) => resolveEmployeeId(appointment.employeeId) === employee.id)
+          .sort((a, b) => a.startMinutes - b.startMinutes);
+
+        const itemsMarkup = dayAppointments.slice(0, 6).map((appointment) => {
+          const meta = getAppointmentEntryMeta(appointment);
+          const labelName = appointment.entryType === "customer"
+            ? (formatNameSurnameFirst(meta.name) || meta.name)
+            : meta.name;
+          const timeLabel = `${formatMinutes(appointment.startMinutes)}-${formatMinutes(appointment.endMinutes)}`;
+          return `
+            <div class="company-week-item" data-appointment-id="${escapeHtml(appointment.id)}" title="${escapeHtml(timeLabel)}">
+              <span class="company-week-item-dot" style="background:${escapeHtml(meta.color)}"></span>
+              <span class="company-week-item-time">${escapeHtml(formatMinutes(appointment.startMinutes))}</span>
+              <span class="company-week-item-name">${escapeHtml(labelName)}</span>
+            </div>
+          `;
+        }).join("");
+
+        const moreCount = Math.max(0, dayAppointments.length - 6);
+        const moreMarkup = moreCount ? `<div class="company-week-more">+${moreCount} more</div>` : "";
+
+        const ariaLabel = `Schedule ${employee.name} on ${formatWeekday(day)}, ${formatMonthDay(day)}`;
+
+        return `
+          <button class="company-week-cell" type="button" data-company-cell-action="open" data-date-key="${escapeHtml(dateKey)}" data-employee-id="${escapeHtml(employee.id)}" aria-label="${escapeHtml(ariaLabel)}">
+            ${itemsMarkup || `<div class="company-week-empty">+</div>`}
+            ${moreMarkup}
+          </button>
+        `;
+      }).join("");
+
+      return `
+        <div class="company-week-row" role="row">
+          <div class="company-week-employee" role="rowheader">
+            <span class="schedule-employee-dot" style="background:${escapeHtml(employee.color || "#49dcb1")}"></span>
+            <span class="company-week-employee-name">${escapeHtml(employee.name)}</span>
+            <span class="company-week-employee-hours">${escapeHtml(weekHoursLabel)}</span>
+          </div>
+          ${cells}
+        </div>
+      `;
+    }).join("");
+
+    return `
+      <section class="company-week-board" aria-label="Team week schedule">
+        <div class="company-week-header" role="row">
+          <div class="company-week-corner" role="columnheader">Employee</div>
+          ${dayHeaders}
+        </div>
+        <div class="company-week-body" role="rowgroup">
+          ${rows}
+        </div>
+      </section>
+    `;
+  }
+
   function renderNowIndicator(day) {
     if (!isToday(day)) return "";
     const nowMinutes = getMinutesSinceMidnight(new Date());
@@ -1699,6 +2111,14 @@
   function formatMoneyCompact(amountCents) {
     const cents = Number(amountCents);
     if (!Number.isFinite(cents) || cents <= 0) return "";
+    if (BRANDING?.formatMoneyCents) {
+      const isWhole = cents % 100 === 0;
+      return BRANDING.formatMoneyCents(cents, {
+        settings: BRAND_SETTINGS,
+        minimumFractionDigits: isWhole ? 0 : 2,
+        maximumFractionDigits: 2
+      });
+    }
     const dollars = cents / 100;
     if (Number.isInteger(dollars)) return `$${dollars.toFixed(0)}`;
     return `$${dollars.toFixed(2)}`;
@@ -1714,23 +2134,73 @@
     return `<span class="${escapeHtml(classes)}">${isPaid ? "✓ " : ""}${escapeHtml(label)}</span>`;
   }
 
+  function getAppointmentStatusLabel(status) {
+    const normalized = normalizeAppointmentStatus(status);
+    if (normalized === "no_show") return "No-show";
+    return normalized.charAt(0).toUpperCase() + normalized.slice(1);
+  }
+
+  function buildLocationSummary(locationName, locationAddress) {
+    const name = String(locationName || "").trim();
+    const address = String(locationAddress || "").trim();
+    if (name && address) return `${name} (${address})`;
+    return name || address;
+  }
+
+  function buildAppointmentDetailText(appointment, note) {
+    const status = normalizeAppointmentStatus(appointment?.status);
+    const locationMode = normalizeLocationMode(appointment?.locationMode);
+    const travelMinutes = locationMode === "onsite"
+      ? normalizeNonNegativeMinutes(appointment?.travelMinutes)
+      : 0;
+    const bufferMinutes = normalizeNonNegativeMinutes(appointment?.bufferMinutes);
+    const locationSummary = buildLocationSummary(appointment?.court, appointment?.locationAddress);
+    const serviceTypeName = getSportById(String(appointment?.sportId || "").trim())?.name || "";
+
+    const parts = [];
+    if (status !== "scheduled") parts.push(getAppointmentStatusLabel(status));
+    if (locationMode === "remote") parts.push("Remote");
+    if (serviceTypeName) parts.push(serviceTypeName);
+    if (locationSummary) parts.push(`Location: ${locationSummary}`);
+
+    const extras = [];
+    if (travelMinutes > 0) extras.push(`Travel ${travelMinutes}m`);
+    if (bufferMinutes > 0) extras.push(`Buffer ${bufferMinutes}m`);
+    if (extras.length) parts.push(extras.join(", "));
+
+    if (note) parts.push(note);
+    return parts.filter(Boolean).join(" \u00B7 ");
+  }
+
+  function isAppointmentBillableByStatus(appointment) {
+    const status = normalizeAppointmentStatus(appointment?.status);
+    return status !== "canceled" && status !== "refunded";
+  }
+
   function renderTimedAppointment(appointment) {
     const entryMeta = getAppointmentEntryMeta(appointment);
     const name = appointment.entryType === "customer"
       ? (formatNameSurnameFirst(entryMeta.name) || entryMeta.name)
       : entryMeta.name;
     const note = appointment.note || entryMeta.note;
-    const court = String(appointment.court || "").trim();
-    const detail = [court ? `Court: ${court}` : "", note].filter(Boolean).join(" \u00B7 ");
+    const detail = buildAppointmentDetailText(appointment, note);
     const customerColor = entryMeta.color;
     const baseTop = ((appointment.startMinutes - SCHEDULE_START_MINUTES) / SLOT_MINUTES) * SLOT_HEIGHT;
     const baseHeight = ((appointment.endMinutes - appointment.startMinutes) / SLOT_MINUTES) * SLOT_HEIGHT;
     const verticalInset = 2;
     const top = baseTop + verticalInset;
     const height = Math.max(baseHeight - (verticalInset * 2), SLOT_HEIGHT - 6);
+    const status = normalizeAppointmentStatus(appointment?.status);
+    const extraClasses = [
+      status === "canceled" ? "is-canceled" : "",
+      status === "refunded" ? "is-refunded" : "",
+      status === "no_show" ? "is-no-show" : "",
+      status === "completed" ? "is-completed" : "",
+      status === "confirmed" ? "is-confirmed" : ""
+    ].filter(Boolean).join(" ");
     return `
       <article
-        class="timeline-appointment"
+        class="timeline-appointment ${escapeHtml(extraClasses)}"
         data-appointment-id="${escapeHtml(appointment.id)}"
         style="top:${top}px;height:${height}px;border-color:${escapeHtml(customerColor)};background:${escapeHtml(hexToRgba(customerColor, 0.16))};"
       >
@@ -1905,7 +2375,7 @@
     elements.sportName.value = sport.name;
     if (elements.sportIconKey) elements.sportIconKey.value = sport.iconKey;
     if (elements.sportColor) elements.sportColor.value = sport.color;
-    if (elements.sportSubmitBtn) elements.sportSubmitBtn.textContent = "Save Sport";
+    if (elements.sportSubmitBtn) elements.sportSubmitBtn.textContent = "Save Service Type";
     if (elements.sportCancelBtn) elements.sportCancelBtn.hidden = false;
     if (elements.sportDeleteBtn) elements.sportDeleteBtn.hidden = false;
     elements.sportForm?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
@@ -1919,7 +2389,7 @@
     if (elements.sportEditId) elements.sportEditId.value = "";
     if (elements.sportIconKey) elements.sportIconKey.value = SPORT_ICON_CHOICES[0].value;
     if (elements.sportColor) elements.sportColor.value = "#49dcb1";
-    if (elements.sportSubmitBtn) elements.sportSubmitBtn.textContent = "Add Sport";
+    if (elements.sportSubmitBtn) elements.sportSubmitBtn.textContent = "Add Service Type";
     if (elements.sportCancelBtn) elements.sportCancelBtn.hidden = true;
     if (elements.sportDeleteBtn) elements.sportDeleteBtn.hidden = true;
   }
@@ -1931,7 +2401,7 @@
     const sport = sports.find((entry) => entry.id === sportId);
     if (!sport) return;
 
-    const shouldDelete = window.confirm(`Delete ${sport.name} from the sports table? Customers using it will keep their names but lose the icon.`);
+    const shouldDelete = window.confirm(`Delete ${sport.name} from the service types table? Customers using it will keep their names but lose the icon.`);
     if (!shouldDelete) return;
 
     sports = sports.filter((entry) => entry.id !== sportId);
@@ -2081,6 +2551,7 @@
     const slot = event.currentTarget;
     const dateKey = slot?.getAttribute("data-date-key");
     const startMinutes = Number.parseInt(slot?.getAttribute("data-start-minutes") || "", 10);
+    const employeeId = slot?.getAttribute("data-employee-id") || "";
     clearDropTargets();
 
     const entrySelection = activeDragSelection
@@ -2095,7 +2566,8 @@
       entryName: entrySelection.name,
       entryNote: entrySelection.note,
       dateKey,
-      startMinutes
+      startMinutes,
+      employeeId
     });
 
     activeDragSelection = null;
@@ -2126,6 +2598,25 @@
       return;
     }
 
+    const companyDayNav = event.target instanceof Element
+      ? event.target.closest("[data-company-day-nav]")
+      : null;
+
+    if (companyDayNav) {
+      if (businessMode !== BUSINESS_MODES.company || mobileViewMode !== MOBILE_VIEW_MODES.day || isMobileLayout()) return;
+      const direction = companyDayNav.getAttribute("data-company-day-nav");
+      const list = getCompanyCalendarEmployees();
+      const pageCount = Math.max(1, Math.ceil(list.length / EMPLOYEE_COLUMNS_PER_PAGE));
+      if (direction === "prev") {
+        companyDayEmployeePage = Math.max(0, companyDayEmployeePage - 1);
+      }
+      if (direction === "next") {
+        companyDayEmployeePage = Math.min(pageCount - 1, companyDayEmployeePage + 1);
+      }
+      render();
+      return;
+    }
+
     const monthCell = event.target instanceof Element
       ? event.target.closest("[data-month-action='select']")
       : null;
@@ -2147,6 +2638,63 @@
       return;
     }
 
+    const card = event.target instanceof Element
+      ? event.target.closest("[data-appointment-id]")
+      : null;
+
+    if (card) {
+      const appointmentId = card.getAttribute("data-appointment-id");
+      const appointment = appointments.find((entry) => entry.id === appointmentId);
+      if (!appointment) return;
+
+      openDrawer({
+        mode: "edit",
+        appointment
+      });
+      return;
+    }
+
+    const companyCell = event.target instanceof Element
+      ? event.target.closest("[data-company-cell-action='open']")
+      : null;
+
+    if (companyCell) {
+      const dateKey = companyCell.getAttribute("data-date-key");
+      const employeeId = companyCell.getAttribute("data-employee-id") || "";
+      if (!dateKey) return;
+
+      const activeSelection = getActiveScheduleSelection();
+      const startMinutes = getDefaultCreateStartMinutes(dateKey);
+      const selectionConfig = activeSelection?.id || activeSelection?.name
+        ? {
+          entryType: activeSelection.type,
+          entryId: activeSelection.id,
+          entryName: activeSelection.name,
+          entryNote: activeSelection.note
+        }
+        : {
+          entryType: "task",
+          entryId: "",
+          entryName: "",
+          entryNote: ""
+        };
+
+      openDrawer({
+        mode: "create",
+        ...selectionConfig,
+        dateKey,
+        startMinutes,
+        employeeId
+      });
+
+      if (!selectionConfig.entryId && selectionConfig.entryType === "task") {
+        window.setTimeout(() => {
+          elements.eventTitleInput?.focus?.();
+        }, 0);
+      }
+      return;
+    }
+
     const slot = event.target instanceof Element
       ? event.target.closest("[data-slot-action='open']")
       : null;
@@ -2155,6 +2703,7 @@
     if (slot) {
       const dateKey = slot.getAttribute("data-date-key");
       const startMinutes = Number.parseInt(slot.getAttribute("data-start-minutes") || "", 10);
+      const employeeId = slot.getAttribute("data-employee-id") || "";
       if (!dateKey || !Number.isFinite(startMinutes)) return;
 
       if (activeSelection?.id || activeSelection?.name) {
@@ -2165,7 +2714,8 @@
           entryName: activeSelection.name,
           entryNote: activeSelection.note,
           dateKey,
-          startMinutes
+          startMinutes,
+          employeeId
         });
         return;
       }
@@ -2177,27 +2727,14 @@
         entryName: "",
         entryNote: "",
         dateKey,
-        startMinutes
+        startMinutes,
+        employeeId
       });
       window.setTimeout(() => {
         elements.eventTitleInput?.focus?.();
       }, 0);
       return;
     }
-
-    const card = event.target instanceof Element
-      ? event.target.closest("[data-appointment-id]")
-      : null;
-
-    if (!card) return;
-    const appointmentId = card.getAttribute("data-appointment-id");
-    const appointment = appointments.find((entry) => entry.id === appointmentId);
-    if (!appointment) return;
-
-    openDrawer({
-      mode: "edit",
-      appointment
-    });
   }
 
   function setupDrawerSubjectControls({ entryType, entryId, entryName }) {
@@ -2345,6 +2882,10 @@
       }
       syncDrawerSubjectToFields();
 
+      if (elements.appointmentSportField) {
+        elements.appointmentSportField.hidden = false;
+      }
+
       if (elements.eventTitleField) elements.eventTitleField.hidden = true;
       if (elements.eventTitleInput) elements.eventTitleInput.value = "";
 
@@ -2364,6 +2905,10 @@
     elements.appointmentEntryNote.value = taskDraft.entryNote || "";
 
     setupDrawerSubjectControls({ entryType: "task", entryId: "", entryName: "" });
+
+    if (elements.appointmentSportField) {
+      elements.appointmentSportField.hidden = true;
+    }
 
     const shouldShowTitle = !taskDraft.entryId;
     if (elements.eventTitleField) elements.eventTitleField.hidden = !shouldShowTitle;
@@ -2407,6 +2952,12 @@
     elements.appointmentCustomerId.value = customer?.id || "";
     elements.appointmentEntryName.value = customer?.name || "";
     elements.appointmentEntryNote.value = customer?.note || "";
+    if (elements.appointmentSportId) {
+      const current = valueOf(elements.appointmentSportId);
+      if (!current) {
+        elements.appointmentSportId.value = String(customer?.sportId || "").trim();
+      }
+    }
     const displayName = customer?.name ? (formatNameSurnameFirst(customer.name) || customer.name) : "";
     elements.appointmentCustomerName.textContent = displayName || "Select customer";
   }
@@ -2415,39 +2966,71 @@
     return /iPad|iPhone|iPod/.test(navigator.userAgent || "");
   }
 
-  function buildConfirmationMessage({ customerName, dateKey, startMinutes, endMinutes, court }) {
+  function buildConfirmationMessage({ customerName, dateKey, startMinutes, endMinutes, court, locationMode, locationAddress }) {
     const day = parseDateKey(dateKey);
     const dateLabel = day ? `${formatWeekday(day)}, ${formatMonthDay(day)}` : dateKey;
     const timeLabel = Number.isFinite(startMinutes) && Number.isFinite(endMinutes)
       ? `${formatMinutes(startMinutes)} - ${formatMinutes(endMinutes)}`
       : "";
-    const courtLabel = String(court || "").trim();
+    const locationSummary = buildLocationSummary(court, locationAddress);
+    const mode = normalizeLocationMode(locationMode);
 
-    const parts = [
-      `Hi ${customerName},`,
-      `Confirming your lesson on ${dateLabel}${timeLabel ? ` at ${timeLabel}` : ""}.`
-    ];
-
-    if (courtLabel) parts.push(`Court: ${courtLabel}.`);
-    parts.push("Reply if you need to reschedule.");
-
-    return parts.join(" ");
-  }
-
-  function buildPaymentReminderMessage({ customerName, dateKey, startMinutes, endMinutes, court, amountCents }) {
-    const day = parseDateKey(dateKey);
-    const dateLabel = day ? `${formatWeekday(day)}, ${formatMonthDay(day)}` : dateKey;
-    const timeLabel = Number.isFinite(startMinutes) && Number.isFinite(endMinutes)
-      ? `${formatMinutes(startMinutes)} - ${formatMinutes(endMinutes)}`
-      : "";
-    const locationLabel = String(court || "").trim();
-    const amountLabel = formatMoneyStatement(amountCents);
+    const locationLabel = locationSummary ? `${mode === "remote" ? "Remote" : "Location"}: ${locationSummary}` : "";
     const whenLabel = [
       dateLabel,
       timeLabel ? `at ${timeLabel}` : "",
       locationLabel ? `(${locationLabel})` : ""
     ].filter(Boolean).join(" ");
-    return `Hi ${customerName}! Just a quick reminder for the lesson on ${whenLabel}. The amount is ${amountLabel}. Thank you!`;
+
+    const templateMessage = BRANDING?.getConfirmationMessage?.({
+      customerName,
+      dateLabel,
+      timeLabel,
+      whenLabel,
+      locationSummary,
+      locationLabel
+    });
+    if (templateMessage) return templateMessage;
+
+    const parts = [
+      `Hi ${customerName},`,
+      `Confirming your appointment on ${dateLabel}${timeLabel ? ` at ${timeLabel}` : ""}.`
+    ];
+
+    if (locationLabel) parts.push(`${locationLabel}.`);
+    parts.push("Reply if you need to reschedule.");
+
+    return parts.join(" ");
+  }
+
+  function buildPaymentReminderMessage({ customerName, dateKey, startMinutes, endMinutes, court, locationMode, locationAddress, amountCents }) {
+    const day = parseDateKey(dateKey);
+    const dateLabel = day ? `${formatWeekday(day)}, ${formatMonthDay(day)}` : dateKey;
+    const timeLabel = Number.isFinite(startMinutes) && Number.isFinite(endMinutes)
+      ? `${formatMinutes(startMinutes)} - ${formatMinutes(endMinutes)}`
+      : "";
+    const locationSummary = buildLocationSummary(court, locationAddress);
+    const amountLabel = formatMoneyStatement(amountCents);
+    const mode = normalizeLocationMode(locationMode);
+    const locationLabel = locationSummary ? `${mode === "remote" ? "Remote" : "Location"}: ${locationSummary}` : "";
+    const whenLabel = [
+      dateLabel,
+      timeLabel ? `at ${timeLabel}` : "",
+      locationLabel ? `(${locationLabel})` : ""
+    ].filter(Boolean).join(" ");
+
+    const templateMessage = BRANDING?.getPaymentReminderMessage?.({
+      customerName,
+      dateLabel,
+      timeLabel,
+      whenLabel,
+      locationSummary,
+      locationLabel,
+      amountLabel
+    });
+    if (templateMessage) return templateMessage;
+
+    return `Hi ${customerName}! Just a quick reminder for the appointment on ${whenLabel}. The amount is ${amountLabel}. Thank you!`;
   }
 
   function buildSmsHref(phoneNumber, body) {
@@ -2466,6 +3049,18 @@
     if (subject) params.push(`subject=${encodeURIComponent(subject)}`);
     if (body) params.push(`body=${encodeURIComponent(body)}`);
     return `mailto:${address}${params.length ? `?${params.join("&")}` : ""}`;
+  }
+
+  function syncLocationModeControls() {
+    const mode = normalizeLocationMode(valueOf(elements.appointmentLocationMode));
+    const isRemote = mode === "remote";
+
+    if (elements.appointmentTravelMinutes) {
+      elements.appointmentTravelMinutes.disabled = isRemote;
+      if (isRemote) {
+        elements.appointmentTravelMinutes.value = "0";
+      }
+    }
   }
 
   function updateAppointmentContactActions() {
@@ -2488,12 +3083,23 @@
     const startMinutes = Number.parseInt(valueOf(elements.startTime), 10);
     const endMinutes = Number.parseInt(valueOf(elements.endTime), 10);
     const court = valueOf(elements.court);
+    const locationMode = normalizeLocationMode(valueOf(elements.appointmentLocationMode));
+    const locationAddress = valueOf(elements.appointmentLocationAddress);
+    const travelMinutes = normalizeNonNegativeMinutes(valueOf(elements.appointmentTravelMinutes));
+    const bufferMinutes = normalizeNonNegativeMinutes(valueOf(elements.appointmentBufferMinutes));
+    const status = normalizeAppointmentStatus(valueOf(elements.appointmentStatus));
+    syncLocationModeControls();
     const message = buildConfirmationMessage({
       customerName: customer.name || "there",
       dateKey,
       startMinutes,
       endMinutes,
-      court
+      court,
+      locationMode,
+      locationAddress,
+      travelMinutes,
+      bufferMinutes,
+      status
     });
     const amountCents = parseAmountToCents(valueOf(elements.appointmentAmount));
     const isPaid = Boolean(elements.appointmentPaid?.checked);
@@ -2504,6 +3110,11 @@
       startMinutes,
       endMinutes,
       court,
+      locationMode,
+      locationAddress,
+      travelMinutes,
+      bufferMinutes,
+      status,
       amountCents
     }) : "";
 
@@ -2533,7 +3144,7 @@
       elements.appointmentEmailBtn.hidden = false;
       elements.appointmentEmailBtn.href = buildMailtoHref(
         emailAddress,
-        "Lesson confirmation",
+        "Appointment confirmation",
         message
       );
     } else {
@@ -2584,8 +3195,8 @@
     elements.appointmentCustomerName.textContent = subjectDisplayName || (entryType === "customer" ? "Select customer" : "New event");
     elements.appointmentDayLabel.textContent = `${formatWeekday(day)}, ${formatMonthDay(day)}`;
     elements.drawerTitle.textContent = isEdit
-      ? (entryType === "task" ? "Edit Event" : "Edit Session")
-      : (entryType === "task" ? "Schedule Event" : "Schedule Session");
+      ? (entryType === "task" ? "Edit Event" : "Edit Appointment")
+      : (entryType === "task" ? "Schedule Event" : "Schedule Appointment");
     if (elements.drawerTypeToggle) {
       elements.drawerTypeToggle.hidden = isEdit;
     }
@@ -2600,7 +3211,43 @@
         elements.eventTitleInput.value = "";
       }
     }
+
+    if (elements.appointmentSportField) {
+      elements.appointmentSportField.hidden = entryType === "task";
+    }
+    if (elements.appointmentSportId) {
+      const savedSportId = String(appointment?.sportId || "").trim();
+      const customerSportId = entryType === "customer"
+        ? String(customers.find((customer) => customer.id === entryId)?.sportId || "").trim()
+        : "";
+      elements.appointmentSportId.value = savedSportId || customerSportId || "";
+    }
+
+    const desiredEmployeeId = resolveEmployeeId(appointment?.employeeId || config.employeeId || selectedEmployeeId);
+    if (elements.appointmentEmployeeField) {
+      elements.appointmentEmployeeField.hidden = businessMode !== BUSINESS_MODES.company;
+    }
+    if (elements.appointmentEmployeeId) {
+      populateEmployeeSelect(elements.appointmentEmployeeId, { includeArchived: true });
+      elements.appointmentEmployeeId.value = desiredEmployeeId;
+    }
+
     if (elements.court) elements.court.value = appointment?.court || "";
+    if (elements.appointmentLocationMode) {
+      elements.appointmentLocationMode.value = normalizeLocationMode(appointment?.locationMode);
+    }
+    if (elements.appointmentLocationAddress) {
+      elements.appointmentLocationAddress.value = String(appointment?.locationAddress || "").trim();
+    }
+    if (elements.appointmentTravelMinutes) {
+      elements.appointmentTravelMinutes.value = String(appointment?.travelMinutes ?? 0);
+    }
+    if (elements.appointmentBufferMinutes) {
+      elements.appointmentBufferMinutes.value = String(appointment?.bufferMinutes ?? 0);
+    }
+    if (elements.appointmentStatus) {
+      elements.appointmentStatus.value = normalizeAppointmentStatus(appointment?.status);
+    }
     elements.appointmentNote.value = appointment?.note || subjectNote || "";
     if (elements.appointmentAmount) {
       elements.appointmentAmount.value = formatCentsForInput(appointment?.amountCents ?? 0);
@@ -2621,6 +3268,7 @@
     });
 
     updateAppointmentContactActions();
+    syncLocationModeControls();
 
     elements.drawerOverlay.hidden = false;
     elements.appointmentDrawer.classList.remove("is-stable");
@@ -2768,23 +3416,47 @@
     }
   }
 
+  function getAppointmentBlockedWindow(appointment) {
+    const startMinutes = Number(appointment?.startMinutes);
+    const endMinutes = Number(appointment?.endMinutes);
+    const locationMode = normalizeLocationMode(appointment?.locationMode);
+    const travelMinutes = locationMode === "onsite"
+      ? normalizeNonNegativeMinutes(appointment?.travelMinutes)
+      : 0;
+    const bufferMinutes = normalizeNonNegativeMinutes(appointment?.bufferMinutes);
+
+    return {
+      startMinutes: Number.isFinite(startMinutes) ? (startMinutes - travelMinutes) : startMinutes,
+      endMinutes: Number.isFinite(endMinutes) ? (endMinutes + bufferMinutes) : endMinutes
+    };
+  }
+
   function handleAppointmentSubmit(event) {
     event.preventDefault();
 
     syncDrawerSubjectToFields();
 
     const appointmentId = valueOf(elements.appointmentId);
+    const existingAppointment = appointmentId ? appointments.find((entry) => entry.id === appointmentId) : null;
     const entryType = valueOf(elements.appointmentEntryType) || "customer";
     let entryId = valueOf(elements.appointmentCustomerId);
     const entryName = valueOf(elements.appointmentEntryName);
     const entryNote = valueOf(elements.appointmentEntryNote);
+    const sportId = entryType === "customer" ? valueOf(elements.appointmentSportId) : "";
+    const employeeId = resolveEmployeeId(valueOf(elements.appointmentEmployeeId) || selectedEmployeeId);
     const dateKey = valueOf(elements.appointmentDateKey);
     const startMinutes = Number.parseInt(valueOf(elements.startTime), 10);
     const endMinutes = Number.parseInt(valueOf(elements.endTime), 10);
     const court = valueOf(elements.court);
+    const locationMode = normalizeLocationMode(valueOf(elements.appointmentLocationMode));
+    const locationAddress = String(valueOf(elements.appointmentLocationAddress) || "").trim();
+    const travelMinutes = locationMode === "onsite" ? normalizeNonNegativeMinutes(valueOf(elements.appointmentTravelMinutes)) : 0;
+    const bufferMinutes = normalizeNonNegativeMinutes(valueOf(elements.appointmentBufferMinutes));
+    const status = normalizeAppointmentStatus(valueOf(elements.appointmentStatus));
     const note = valueOf(elements.appointmentNote);
     const amountCents = parseAmountToCents(valueOf(elements.appointmentAmount));
     const isPaid = Boolean(elements.appointmentPaid?.checked);
+    const billingDocumentId = String(existingAppointment?.billingDocumentId || existingAppointment?.billingDocId || existingAppointment?.invoiceId || "").trim();
     const draftTaskName = entryType === "task" && !entryId
       ? entryName
       : "";
@@ -2810,7 +3482,8 @@
       } else {
         const nextCustomer = normalizeCustomer({
           id: createId("customer"),
-          name: newCustomerName
+          name: newCustomerName,
+          sportId
         });
         customers.unshift(nextCustomer);
         entryId = nextCustomer.id;
@@ -2832,9 +3505,14 @@
       return;
     }
 
+    const blockedWindow = getAppointmentBlockedWindow({ startMinutes, endMinutes, locationMode, travelMinutes, bufferMinutes });
     const overlaps = appointments
       .filter((entry) => entry.dateKey === dateKey && entry.id !== appointmentId)
-      .filter((entry) => startMinutes < entry.endMinutes && endMinutes > entry.startMinutes)
+      .filter((entry) => businessMode !== BUSINESS_MODES.company || resolveEmployeeId(entry.employeeId) === employeeId)
+      .filter((entry) => {
+        const otherWindow = getAppointmentBlockedWindow(entry);
+        return blockedWindow.startMinutes < otherWindow.endMinutes && blockedWindow.endMinutes > otherWindow.startMinutes;
+      })
       .sort((a, b) => a.startMinutes - b.startMinutes);
 
     if (overlaps.length) {
@@ -2866,13 +3544,21 @@
       entryId,
       entryName: entryType === "task" && !entryId ? draftTaskName : "",
       entryNote: entryType === "task" && !entryId ? entryNote : "",
+      sportId,
+      employeeId,
       dateKey,
       startMinutes,
       endMinutes,
       court,
+      locationMode,
+      locationAddress,
+      travelMinutes,
+      bufferMinutes,
+      status,
       note,
       amountCents,
-      isPaid
+      isPaid,
+      billingDocumentId
     };
 
     if (appointmentId) {
@@ -2882,6 +3568,12 @@
     }
 
     writeAppointments();
+
+    try {
+      window.CalApptBilling?.ensureMigrationFromAppointments();
+      appointments = readAppointments();
+    } catch {}
+
     closeDrawer();
     renderCalendar();
   }
@@ -2896,18 +3588,36 @@
     renderCalendar();
   }
 
+  function readCustomBusinessTemplates() {
+    try {
+      const raw = window.localStorage.getItem(TEMPLATE_KEYS.customTemplates) || "[]";
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writeCustomBusinessTemplates(templates) {
+    return safeLocalStorageSet(TEMPLATE_KEYS.customTemplates, JSON.stringify(Array.isArray(templates) ? templates : []));
+  }
+
   function buildBackupPayload() {
     return {
-      version: 2,
+      version: 3,
       exportedAt: new Date().toISOString(),
       visibleWeekStart: formatDateKey(visibleWeekStart),
       leftPanelMode,
       weatherCity: weatherState.city || "",
       userEmail: readUserEmail(),
+      businessTemplateSelected: window.localStorage.getItem(TEMPLATE_KEYS.selected) || "",
+      customBusinessTemplates: readCustomBusinessTemplates(),
       customers,
       sports,
       tasks,
-      appointments
+      appointments,
+      billingDocuments: window.CalApptBilling?.readDocuments?.() || [],
+      billingPayments: window.CalApptBilling?.readPayments?.() || []
     };
   }
 
@@ -3006,6 +3716,18 @@
       const nextAppointments = Array.isArray(parsed.appointments)
         ? parsed.appointments.map(normalizeAppointment).filter(Boolean)
         : [];
+      const nextBillingDocuments = Array.isArray(parsed.billingDocuments)
+        ? parsed.billingDocuments.map((doc) => window.CalApptBilling?.normalizeDocument?.(doc)).filter(Boolean)
+        : [];
+      const nextBillingPayments = Array.isArray(parsed.billingPayments)
+        ? parsed.billingPayments.map((payment) => window.CalApptBilling?.normalizePayment?.(payment)).filter(Boolean)
+        : [];
+      const nextBusinessTemplateSelected = typeof parsed.businessTemplateSelected === "string"
+        ? parsed.businessTemplateSelected
+        : "";
+      const nextCustomBusinessTemplates = Array.isArray(parsed.customBusinessTemplates)
+        ? parsed.customBusinessTemplates
+        : [];
 
       customers = nextCustomers.length ? nextCustomers : [];
       sports = nextSports.length ? nextSports : DEFAULT_SPORTS.slice();
@@ -3024,8 +3746,23 @@
       writeSports();
       writeTasks();
       writeAppointments();
+      window.CalApptBilling?.writeDocuments?.(nextBillingDocuments);
+      window.CalApptBilling?.writePayments?.(nextBillingPayments);
       writeLeftPanelMode(leftPanelMode);
       writeWeatherCity(weatherState.city);
+      if (nextBusinessTemplateSelected) {
+        safeLocalStorageSet(TEMPLATE_KEYS.selected, nextBusinessTemplateSelected);
+      } else {
+        try {
+          window.localStorage.removeItem(TEMPLATE_KEYS.selected);
+        } catch {}
+      }
+      writeCustomBusinessTemplates(nextCustomBusinessTemplates);
+
+      try {
+        window.CalApptBilling?.ensureMigrationFromAppointments?.();
+        appointments = readAppointments();
+      } catch {}
 
       if (elements.weatherCity) {
         elements.weatherCity.value = weatherState.city;
@@ -3055,7 +3792,9 @@
       customers: customers.length,
       sports: sports.length,
       tasks: tasks.length,
-      appointments: appointments.length
+      appointments: appointments.length,
+      billingDocuments: window.CalApptBilling?.readDocuments?.().length || 0,
+      billingPayments: window.CalApptBilling?.readPayments?.().length || 0
     };
 
     const resetInput = () => {
@@ -3080,6 +3819,15 @@
       const incomingAppointments = Array.isArray(parsed.appointments)
         ? parsed.appointments.map(normalizeAppointment).filter(Boolean)
         : [];
+      const incomingBillingDocuments = Array.isArray(parsed.billingDocuments)
+        ? parsed.billingDocuments.map((doc) => window.CalApptBilling?.normalizeDocument?.(doc)).filter(Boolean)
+        : [];
+      const incomingBillingPayments = Array.isArray(parsed.billingPayments)
+        ? parsed.billingPayments.map((payment) => window.CalApptBilling?.normalizePayment?.(payment)).filter(Boolean)
+        : [];
+      const incomingCustomBusinessTemplates = Array.isArray(parsed.customBusinessTemplates)
+        ? parsed.customBusinessTemplates
+        : [];
 
       const mergeById = (existing, incoming) => {
         const map = new Map();
@@ -3097,6 +3845,10 @@
       if (!sports.length) sports = DEFAULT_SPORTS.slice();
       tasks = mergeById(tasks, incomingTasks);
       appointments = mergeById(appointments, incomingAppointments);
+      const mergedBillingDocuments = mergeById(window.CalApptBilling?.readDocuments?.() || [], incomingBillingDocuments);
+      const mergedBillingPayments = mergeById(window.CalApptBilling?.readPayments?.() || [], incomingBillingPayments);
+      const mergedCustomBusinessTemplates = mergeById(readCustomBusinessTemplates(), incomingCustomBusinessTemplates);
+      writeCustomBusinessTemplates(mergedCustomBusinessTemplates);
 
       selectedCustomerId = "";
       writeSelectedCustomerId(selectedCustomerId);
@@ -3106,12 +3858,19 @@
       writeSports();
       writeTasks();
       writeAppointments();
+      window.CalApptBilling?.writeDocuments?.(mergedBillingDocuments);
+      window.CalApptBilling?.writePayments?.(mergedBillingPayments);
 
       resetCustomerForm();
       resetSportForm();
       resetTaskForm();
       render();
       refreshWeather();
+
+      try {
+        window.CalApptBilling?.ensureMigrationFromAppointments?.();
+        appointments = readAppointments();
+      } catch {}
 
       const afterCounts = {
         customers: customers.length,
@@ -3156,10 +3915,10 @@
     const icsLines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//CalAppt//EN",
+      `PRODID:-//${escapeICSText(BRAND_BUSINESS_NAME)}//EN`,
       "CALSCALE:GREGORIAN",
       "METHOD:PUBLISH",
-      `X-WR-CALNAME:${escapeICSText(`CalAppt ${formatVisibleMonthRange(visibleWeekStart, weekEnd)}`)}`
+      `X-WR-CALNAME:${escapeICSText(`${BRAND_BUSINESS_NAME} ${formatVisibleMonthRange(visibleWeekStart, weekEnd)}`)}`
     ];
 
     weekAppointments.forEach((appointment) => {
@@ -3169,23 +3928,24 @@
       const startDate = buildDateFromMinutes(appointment.dateKey, appointment.startMinutes);
       const endDate = buildDateFromMinutes(appointment.dateKey, appointment.endMinutes);
       const court = String(appointment.court || "").trim();
+      const locationSummary = buildLocationSummary(court, appointment.locationAddress);
       const summary = appointment.entryType === "task"
         ? `Task: ${subject.name}`
-        : `Session: ${subject.name}`;
+        : `Appointment: ${subject.name}`;
       const descriptionParts = [];
-      if (court) descriptionParts.push(`Court: ${court}`);
+      if (locationSummary) descriptionParts.push(`Location: ${locationSummary}`);
       if (appointment.note) descriptionParts.push(appointment.note);
       if (!appointment.note && subject.note) descriptionParts.push(subject.note);
-      descriptionParts.push(`Week view export from CalAppt`);
+      descriptionParts.push(`Week view export from ${BRAND_BUSINESS_NAME}`);
 
       icsLines.push(
         "BEGIN:VEVENT",
-        `UID:${escapeICSText(appointment.id)}@coach-appointment-calendar`,
+        `UID:${escapeICSText(appointment.id)}@calappt`,
         `DTSTAMP:${nowStamp}`,
         `DTSTART:${formatICSDateTime(startDate)}`,
         `DTEND:${formatICSDateTime(endDate)}`,
         `SUMMARY:${escapeICSText(summary)}`,
-        ...(court ? [`LOCATION:${escapeICSText(court)}`] : []),
+        ...(locationSummary ? [`LOCATION:${escapeICSText(locationSummary)}`] : []),
         `DESCRIPTION:${escapeICSText(descriptionParts.join("\n"))}`,
         "END:VEVENT"
       );
@@ -3199,6 +3959,9 @@
 
   function formatMoneyStatement(amountCents) {
     const cents = normalizeAmountCents(amountCents);
+    if (BRANDING?.formatMoneyCents) {
+      return BRANDING.formatMoneyCents(cents, { settings: BRAND_SETTINGS, minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
     return `$${(cents / 100).toFixed(2)}`;
   }
 
@@ -3264,6 +4027,7 @@
     const customerById = new Map(exportCustomers.map((customer) => [customer?.id, customer]));
     const monthAppointments = exportAppointments
       .filter((appointment) => appointment?.entryType === "customer")
+      .filter(isAppointmentBillableByStatus)
       .filter((appointment) => appointment?.dateKey >= startKey && appointment?.dateKey <= endKey)
       .slice()
       .sort((a, b) => {
@@ -3283,14 +4047,14 @@
     }, { billed: 0, received: 0, receivables: 0 });
 
     const lines = [];
-    lines.push(toCsvLine(["CalAppt Monthly Statement", monthLabel]));
+    lines.push(toCsvLine([`${BRAND_BUSINESS_NAME} Monthly Statement`, monthLabel]));
     lines.push(toCsvLine(["Month", monthParam]));
-    lines.push(toCsvLine(["Sessions", `${monthAppointments.length}`]));
+    lines.push(toCsvLine(["Appointments", `${monthAppointments.length}`]));
     lines.push(toCsvLine(["Money Received", formatMoneyStatement(totals.received)]));
     lines.push(toCsvLine(["Past Due Receivables", formatMoneyStatement(totals.receivables)]));
     lines.push(toCsvLine(["Monthly Total Earnings", formatMoneyStatement(totals.billed)]));
     lines.push("");
-    lines.push(toCsvLine(["Date", "Weekday", "Start", "End", "Customer", "Court/Location", "Amount", "Paid", "Note"]));
+    lines.push(toCsvLine(["Date", "Weekday", "Start", "End", "Customer", "Location", "Mode", "Address/Link", "Travel (min)", "Buffer (min)", "Status", "Amount", "Paid", "Note"]));
 
     monthAppointments.forEach((appointment) => {
       const customer = customerById.get(appointment.entryId);
@@ -3301,6 +4065,12 @@
       const startTime = Number.isFinite(appointment.startMinutes) ? formatMinutes(appointment.startMinutes) : "";
       const endTime = Number.isFinite(appointment.endMinutes) ? formatMinutes(appointment.endMinutes) : "";
       const court = String(appointment.court || "").trim();
+      const modeLabel = normalizeLocationMode(appointment.locationMode) === "remote" ? "Remote" : "On-site";
+      const travelMinutes = normalizeLocationMode(appointment.locationMode) === "onsite"
+        ? normalizeNonNegativeMinutes(appointment.travelMinutes)
+        : 0;
+      const bufferMinutes = normalizeNonNegativeMinutes(appointment.bufferMinutes);
+      const statusLabel = getAppointmentStatusLabel(appointment.status);
       const amountCents = normalizeAmountCents(appointment.amountCents);
       lines.push(toCsvLine([
         appointment.dateKey || "",
@@ -3309,6 +4079,11 @@
         endTime,
         name,
         court,
+        modeLabel,
+        String(appointment.locationAddress || "").trim(),
+        `${travelMinutes}`,
+        `${bufferMinutes}`,
+        statusLabel,
         formatMoneyStatement(amountCents),
         appointment.isPaid ? "Yes" : "No",
         String(appointment.note || "").trim()
@@ -3337,6 +4112,7 @@
     const now = new Date();
     const totals = exportAppointments
       .filter((appointment) => appointment?.entryType === "customer")
+      .filter(isAppointmentBillableByStatus)
       .filter((appointment) => appointment?.dateKey >= startKey && appointment?.dateKey <= endKey)
       .reduce((acc, appointment) => {
         const cents = normalizeAmountCents(appointment?.amountCents);
@@ -3359,14 +4135,14 @@
     const yearSessionCount = months.reduce((acc, month) => acc + month.count, 0);
 
     const lines = [];
-    lines.push(toCsvLine(["CalAppt Year-End Statement", `${year}`]));
+    lines.push(toCsvLine([`${BRAND_BUSINESS_NAME} Year-End Statement`, `${year}`]));
     lines.push(toCsvLine(["Year", `${year}`]));
-    lines.push(toCsvLine(["Sessions", `${yearSessionCount}`]));
+    lines.push(toCsvLine(["Appointments", `${yearSessionCount}`]));
     lines.push(toCsvLine(["Money Received", formatMoneyStatement(totals.received)]));
     lines.push(toCsvLine(["Past Due Receivables", formatMoneyStatement(totals.receivables)]));
     lines.push(toCsvLine(["YTD Earnings", formatMoneyStatement(totals.billed)]));
     lines.push("");
-    lines.push(toCsvLine(["Month", "Sessions", "Money Received", "Past Due Receivables", "Billed"]));
+    lines.push(toCsvLine(["Month", "Appointments", "Money Received", "Past Due Receivables", "Billed"]));
 
     months.forEach((month, index) => {
       const label = new Date(year, index, 1).toLocaleDateString(undefined, { month: "long" });
@@ -3430,9 +4206,9 @@
 
     const dayKeys = Object.keys(groupedByDate).sort((a, b) => a.localeCompare(b));
 
-    const subject = `CalAppt Weekly Agenda: ${formatMonthDay(visibleWeekStart)} - ${formatMonthDay(weekEnd)}`;
+    const subject = `${BRAND_BUSINESS_NAME} Weekly Agenda: ${formatMonthDay(visibleWeekStart)} - ${formatMonthDay(weekEnd)}`;
     const lines = [
-      "CalAppt — Weekly Agenda",
+      `${BRAND_BUSINESS_NAME} — Weekly Agenda`,
       `${formatWeekday(visibleWeekStart)}, ${formatMonthDay(visibleWeekStart)} - ${formatWeekday(weekEnd)}, ${formatMonthDay(weekEnd)}`,
       ""
     ];
@@ -3443,17 +4219,16 @@
       lines.push(headerLabel);
       (groupedByDate[dateKey] || []).forEach((appointment) => {
         const meta = getAppointmentEntryMeta(appointment);
-        const court = String(appointment.court || "").trim();
         const note = appointment.note || meta.note || "";
         const timeLabel = `${formatMinutes(appointment.startMinutes)} - ${formatMinutes(appointment.endMinutes)}`;
-        const detail = [court ? `Court: ${court}` : "", note].filter(Boolean).join(" \u00B7 ");
+        const detail = buildAppointmentDetailText(appointment, note);
         const label = detail ? `${meta.name} — ${detail}` : meta.name;
         lines.push(`- ${timeLabel}  ${label}`);
       });
       lines.push("");
     });
 
-    lines.push("Sent from CalAppt (opens your mail app).");
+    lines.push(`Sent from ${BRAND_BUSINESS_NAME} (opens your mail app).`);
 
     const url = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
     window.location.href = url;
@@ -3461,7 +4236,7 @@
 
   function buildFeatureListLines() {
     return [
-      "CALAPPT — Feature List",
+      `${BRAND_BUSINESS_NAME.toUpperCase()} — Feature List`,
       "",
       "Views & Navigation",
       "- Day view (mobile) with swipe left/right and Previous/Next buttons",
@@ -3473,13 +4248,14 @@
       "Scheduling",
       "- Tap a time slot to schedule (or drag-drop on desktop)",
       "- Tap an appointment to edit or delete",
+      "- Appointment status + location (on-site/remote, address/link, travel/buffer)",
       "- Current-time indicator line on today",
       "",
       "Customers",
-      "- Customers drawer: add/edit customer name, cell, email, notes, sport",
+      "- Customers drawer: add/edit customer name, cell, email, notes, service type",
       "- Customer List page: search, profile, text/email links",
       "- Bulk delete customers with checkboxes (Customer List page)",
-      "- Customer Profile: edit details + see lesson history",
+      "- Customer Profile: edit details + see appointment history",
       "- Import contacts into customers (.vcf vCard or Google Contacts .csv)",
       "",
       "Tasks & Things To Do",
@@ -3521,9 +4297,9 @@
       return;
     }
 
-    const subject = "CalAppt Feature List";
+    const subject = `${BRAND_BUSINESS_NAME} Feature List`;
     const lines = buildFeatureListLines();
-    lines.push("", "Sent from CalAppt (opens your mail app).");
+    lines.push("", `Sent from ${BRAND_BUSINESS_NAME} (opens your mail app).`);
 
     const url = `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(lines.join("\n"))}`;
     window.location.href = url;
@@ -3695,6 +4471,14 @@
       return;
     }
     setMobileViewMode(MOBILE_VIEW_MODES.day);
+  }
+
+  function handleMobileEmployeeSelectChange(event) {
+    if (!(event?.target instanceof HTMLSelectElement)) return;
+    const nextId = resolveEmployeeId(event.target.value);
+    if (!nextId || nextId === selectedEmployeeId) return;
+    writeSelectedEmployeeId(nextId);
+    render();
   }
 
   function setMobileViewMode(mode) {
@@ -4005,6 +4789,28 @@
     `).join("");
   }
 
+  function populateEmployeeSelect(select, options = {}) {
+    if (!select) return;
+    const includeArchived = options.includeArchived !== false;
+    const list = (Array.isArray(employees) ? employees : [])
+      .filter((employee) => includeArchived ? true : employee.isActive)
+      .slice()
+      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" }));
+
+    select.innerHTML = list.map((employee) => {
+      const suffix = employee.isActive ? "" : " (Archived)";
+      return `<option value="${escapeHtml(employee.id)}">${escapeHtml(`${employee.name}${suffix}`)}</option>`;
+    }).join("");
+  }
+
+  function resolveEmployeeId(candidateId) {
+    const id = String(candidateId || "").trim();
+    const match = id ? employees.find((employee) => employee.id === id) : null;
+    if (match?.id) return match.id;
+    const fallback = employees.find((employee) => employee.isActive) || employees[0] || null;
+    return fallback?.id || "";
+  }
+
   function isDemoDisabled() {
     try {
       return window.localStorage.getItem(DEMO_KEYS.disabled) === "true";
@@ -4025,12 +4831,96 @@
   function buildDemoAppointments(referenceDate = new Date()) {
     const weekStart = getStartOfWeek(referenceDate);
     const specs = [
-      { customerId: "c5", dayOffset: 0, startMinutes: 8 * 60, endMinutes: 9 * 60, court: "Court 1", note: "Backhand confidence rebuild", amountCents: 6000, isPaid: true },
-      { customerId: "c1", dayOffset: 1, startMinutes: 9 * 60, endMinutes: 10 * 60, court: "Court 2", note: "Serve tune-up", amountCents: 5500, isPaid: false },
-      { customerId: "c3", dayOffset: 2, startMinutes: 11 * 60, endMinutes: 12 * 60 + 30, court: "Court 1", note: "Footwork + spacing reps", amountCents: 7000, isPaid: true },
-      { customerId: "c2", dayOffset: 3, startMinutes: 16 * 60, endMinutes: 17 * 60, court: "Court 3", note: "Forehand block fundamentals", amountCents: 5500, isPaid: false },
-      { customerId: "c4", dayOffset: 4, startMinutes: 18 * 60, endMinutes: 19 * 60, court: "Field A", note: "Match prep + set pieces", amountCents: 6500, isPaid: false },
-      { customerId: "c6", dayOffset: 5, startMinutes: 10 * 60, endMinutes: 11 * 60, court: "Court 2", note: "High-performance hour", amountCents: 6000, isPaid: true }
+      {
+        customerId: "c5",
+        dayOffset: 0,
+        startMinutes: 8 * 60,
+        endMinutes: 9 * 60,
+        court: "Downtown Studio",
+        locationMode: "onsite",
+        locationAddress: "123 Main St",
+        travelMinutes: 10,
+        bufferMinutes: 5,
+        status: "confirmed",
+        note: "New client intake",
+        amountCents: 6000,
+        isPaid: true
+      },
+      {
+        customerId: "c1",
+        dayOffset: 1,
+        startMinutes: 9 * 60,
+        endMinutes: 10 * 60,
+        court: "Client home",
+        locationMode: "onsite",
+        locationAddress: "Client address (add in Notes)",
+        travelMinutes: 15,
+        bufferMinutes: 0,
+        status: "scheduled",
+        note: "Weekly check-in",
+        amountCents: 5500,
+        isPaid: false
+      },
+      {
+        customerId: "c3",
+        dayOffset: 2,
+        startMinutes: 11 * 60,
+        endMinutes: 12 * 60 + 30,
+        court: "Zoom",
+        locationMode: "remote",
+        locationAddress: "Zoom link (paste here)",
+        travelMinutes: 0,
+        bufferMinutes: 0,
+        status: "completed",
+        note: "Planning session",
+        amountCents: 7000,
+        isPaid: true
+      },
+      {
+        customerId: "c2",
+        dayOffset: 3,
+        startMinutes: 16 * 60,
+        endMinutes: 17 * 60,
+        court: "Office",
+        locationMode: "onsite",
+        locationAddress: "Suite 200",
+        travelMinutes: 0,
+        bufferMinutes: 10,
+        status: "scheduled",
+        note: "Service appointment",
+        amountCents: 5500,
+        isPaid: false
+      },
+      {
+        customerId: "c4",
+        dayOffset: 4,
+        startMinutes: 18 * 60,
+        endMinutes: 19 * 60,
+        court: "On-site",
+        locationMode: "onsite",
+        locationAddress: "",
+        travelMinutes: 0,
+        bufferMinutes: 0,
+        status: "no_show",
+        note: "Project walkthrough",
+        amountCents: 6500,
+        isPaid: false
+      },
+      {
+        customerId: "c6",
+        dayOffset: 5,
+        startMinutes: 10 * 60,
+        endMinutes: 11 * 60,
+        court: "Gym",
+        locationMode: "onsite",
+        locationAddress: "",
+        travelMinutes: 0,
+        bufferMinutes: 0,
+        status: "scheduled",
+        note: "Follow-up session",
+        amountCents: 6000,
+        isPaid: true
+      }
     ];
 
     return specs.map((spec) => ({
@@ -4043,6 +4933,11 @@
       startMinutes: spec.startMinutes,
       endMinutes: spec.endMinutes,
       court: spec.court,
+      locationMode: spec.locationMode,
+      locationAddress: spec.locationAddress,
+      travelMinutes: spec.travelMinutes,
+      bufferMinutes: spec.bufferMinutes,
+      status: spec.status,
       note: spec.note,
       amountCents: spec.amountCents,
       isPaid: spec.isPaid
@@ -4121,6 +5016,78 @@
       return Array.isArray(parsed) ? parsed.map(normalizeTask) : [];
     } catch {
       return [];
+    }
+  }
+
+  function normalizeEmployee(employee, index = 0) {
+    const fallbackId = createId("employee");
+    const id = typeof employee?.id === "string" ? employee.id.trim() : "";
+    const name = typeof employee?.name === "string" ? employee.name.trim() : "";
+    const color = typeof employee?.color === "string" && employee.color.trim()
+      ? employee.color.trim()
+      : (EMPLOYEE_COLOR_PALETTE[index % EMPLOYEE_COLOR_PALETTE.length] || "#49dcb1");
+    const isActive = employee?.isActive === false ? false : true;
+
+    if (!id && !name) return null;
+
+    return {
+      id: id || fallbackId,
+      name: name || `Employee ${index + 1}`,
+      color,
+      isActive
+    };
+  }
+
+  function readEmployees() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEYS.employees);
+      if (raw === null) {
+        const seeded = [
+          { id: "emp_1", name: "Employee 1", color: EMPLOYEE_COLOR_PALETTE[0] || "#49dcb1", isActive: true },
+          { id: "emp_2", name: "Employee 2", color: EMPLOYEE_COLOR_PALETTE[1] || "#8fd4ff", isActive: true }
+        ];
+        safeSeedLocalStorageJson(STORAGE_KEYS.employees, seeded);
+        return seeded.map(normalizeEmployee).filter(Boolean);
+      }
+
+      const parsed = raw ? JSON.parse(raw) : [];
+      const normalized = (Array.isArray(parsed) ? parsed : [])
+        .map((entry, index) => normalizeEmployee(entry, index))
+        .filter(Boolean)
+        .slice(0, EMPLOYEE_LIMIT);
+
+      if (!normalized.length) {
+        const seeded = [
+          { id: "emp_1", name: "Employee 1", color: EMPLOYEE_COLOR_PALETTE[0] || "#49dcb1", isActive: true },
+          { id: "emp_2", name: "Employee 2", color: EMPLOYEE_COLOR_PALETTE[1] || "#8fd4ff", isActive: true }
+        ];
+        safeSeedLocalStorageJson(STORAGE_KEYS.employees, seeded);
+        return seeded.map(normalizeEmployee).filter(Boolean);
+      }
+
+      return normalized;
+    } catch {
+      return [
+        { id: "emp_1", name: "Employee 1", color: EMPLOYEE_COLOR_PALETTE[0] || "#49dcb1", isActive: true },
+        { id: "emp_2", name: "Employee 2", color: EMPLOYEE_COLOR_PALETTE[1] || "#8fd4ff", isActive: true }
+      ].map(normalizeEmployee).filter(Boolean);
+    }
+  }
+
+  function readBusinessMode() {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEYS.businessMode);
+      return saved === BUSINESS_MODES.company ? BUSINESS_MODES.company : BUSINESS_MODES.solo;
+    } catch {
+      return BUSINESS_MODES.solo;
+    }
+  }
+
+  function readSelectedEmployeeId() {
+    try {
+      return window.localStorage.getItem(STORAGE_KEYS.selectedEmployeeId) || "";
+    } catch {
+      return "";
     }
   }
 
@@ -4211,6 +5178,30 @@
     if (safeLocalStorageSet(STORAGE_KEYS.appointments, JSON.stringify(appointments))) {
       scheduleAutoBackup();
     }
+  }
+
+  function writeEmployees() {
+    employees = (Array.isArray(employees) ? employees : [])
+      .map((entry, index) => normalizeEmployee(entry, index))
+      .filter(Boolean)
+      .slice(0, EMPLOYEE_LIMIT);
+
+    if (safeLocalStorageSet(STORAGE_KEYS.employees, JSON.stringify(employees))) {
+      scheduleAutoBackup();
+    }
+  }
+
+  function writeBusinessMode(mode) {
+    const nextMode = mode === BUSINESS_MODES.company ? BUSINESS_MODES.company : BUSINESS_MODES.solo;
+    businessMode = nextMode;
+    if (safeLocalStorageSet(STORAGE_KEYS.businessMode, nextMode)) {
+      scheduleAutoBackup();
+    }
+  }
+
+  function writeSelectedEmployeeId(employeeId) {
+    selectedEmployeeId = employeeId || "";
+    safeLocalStorageSet(STORAGE_KEYS.selectedEmployeeId, selectedEmployeeId);
   }
 
   function writeWeatherCity(city) {
@@ -4564,7 +5555,7 @@
   }
 
   function getSportIconLabel(iconKey) {
-    return SPORT_ICON_CHOICES.find((choice) => choice.value === iconKey)?.label || "Sport";
+    return SPORT_ICON_CHOICES.find((choice) => choice.value === iconKey)?.label || "Service Type";
   }
 
   function getValidSportIconKey(iconKey) {
@@ -4631,6 +5622,20 @@
   }
 
   function normalizeCustomer(customer) {
+    const tagsRaw = Array.isArray(customer?.tags) ? customer.tags : (typeof customer?.tags === "string" ? customer.tags.split(",") : []);
+    const tags = tagsRaw
+      .map((tag) => String(tag ?? "").trim())
+      .filter(Boolean)
+      .filter((tag, index, list) => list.findIndex((entry) => entry.toLowerCase() === tag.toLowerCase()) === index);
+
+    const fieldsRaw = Array.isArray(customer?.customFields) ? customer.customFields : [];
+    const customFields = fieldsRaw
+      .map((field) => ({
+        key: String(field?.key ?? "").trim(),
+        value: String(field?.value ?? "").trim()
+      }))
+      .filter((field) => field.key);
+
     return {
       id: customer.id || createId("customer"),
       name: customer.name || "Unnamed Customer",
@@ -4638,6 +5643,8 @@
       cell: customer.cell || "",
       email: customer.email || "",
       note: customer.note || "",
+      tags,
+      customFields,
       isSample: Boolean(customer.isSample)
     };
   }
@@ -4645,7 +5652,7 @@
   function normalizeSport(sport) {
     return {
       id: sport.id || createId("sport"),
-      name: sport.name || "Unnamed Sport",
+      name: sport.name || "Unnamed Service Type",
       iconKey: getValidSportIconKey(sport.iconKey),
       color: normalizeHexColor(sport.color, "#49dcb1"),
       customIconData: normalizeCustomIconData(sport.customIconData),
@@ -4667,6 +5674,26 @@
     return Math.max(0, Math.round(number));
   }
 
+  function normalizeLocationMode(value) {
+    return String(value || "").toLowerCase() === "remote" ? "remote" : "onsite";
+  }
+
+  function normalizeAppointmentStatus(value) {
+    const normalized = String(value || "").toLowerCase();
+    if (normalized === "confirmed") return "confirmed";
+    if (normalized === "completed") return "completed";
+    if (normalized === "no_show") return "no_show";
+    if (normalized === "canceled") return "canceled";
+    if (normalized === "refunded") return "refunded";
+    return "scheduled";
+  }
+
+  function normalizeNonNegativeMinutes(value) {
+    const minutes = Number.parseInt(String(value ?? ""), 10);
+    if (!Number.isFinite(minutes)) return 0;
+    return Math.max(0, Math.round(minutes));
+  }
+
   function normalizeAppointment(appointment) {
     if (!appointment || !appointment.dateKey) return null;
 
@@ -4685,13 +5712,21 @@
       entryId,
       entryName,
       entryNote,
+      sportId: String(appointment.sportId || "").trim(),
+      employeeId: String(appointment.employeeId || "").trim(),
       dateKey: appointment.dateKey,
       startMinutes,
       endMinutes,
       court: appointment.court || "",
+      locationMode: normalizeLocationMode(appointment.locationMode),
+      locationAddress: String(appointment.locationAddress || "").trim(),
+      travelMinutes: normalizeNonNegativeMinutes(appointment.travelMinutes),
+      bufferMinutes: normalizeNonNegativeMinutes(appointment.bufferMinutes),
+      status: normalizeAppointmentStatus(appointment.status),
       note: appointment.note || "",
       amountCents: normalizeAmountCents(appointment.amountCents),
-      isPaid: Boolean(appointment.isPaid)
+      isPaid: Boolean(appointment.isPaid),
+      billingDocumentId: String(appointment.billingDocumentId || appointment.billingDocId || appointment.invoiceId || "").trim()
     };
   }
 
@@ -4812,6 +5847,7 @@
 
     try {
       const location = await fetchWeatherLocation(city);
+      maybeDefaultTimeZoneFromWeather(location.timezone);
       const dailyByDate = await fetchWeeklyWeather(location);
       weatherState = {
         ...weatherState,
@@ -4833,6 +5869,24 @@
     renderDesktopToolbarWeather();
     renderWeatherStatus();
     renderCalendar();
+  }
+
+  function maybeDefaultTimeZoneFromWeather(timezone) {
+    const tz = String(timezone || "").trim();
+    if (!tz || tz === "auto") return;
+    if (!BRANDING?.readSettings || !BRANDING?.writeSettings) return;
+
+    try {
+      const current = BRANDING.readSettings();
+      const existing = String(current?.timeZone || "").trim();
+      if (existing) return;
+      const result = BRANDING.writeSettings({ ...current, timeZone: tz });
+      if (result?.ok) {
+        try {
+          BRANDING.applyBranding?.(result.settings);
+        } catch {}
+      }
+    } catch {}
   }
 
   async function fetchWeatherLocation(city) {

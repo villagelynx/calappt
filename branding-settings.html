@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Business Profile &middot; CalAppt</title>
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="./apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="./apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="CalAppt">
+    <meta name="application-name" content="CalAppt">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="topbar-home-link" href="./index.html" aria-label="Back to Calendar">
+          <img data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
+        </a>
+        <div class="topbar-copy">
+          <p class="eyebrow" data-brand-name="true">CalAppt</p>
+          <h1>Business profile</h1>
+          <p class="lede">Business name, logo, and brand colors.</p>
+        </div>
+        <div class="week-toolbar">
+          <a class="ghost-button" href="./index.html">Back to Calendar</a>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="panel">
+          <div class="panel-head calendar-head">
+            <div>
+              <p class="eyebrow">Brand</p>
+              <h2>Business Profile</h2>
+            </div>
+          </div>
+
+          <form id="brandingForm" class="customer-form">
+            <label class="field field-wide">
+              <span>Business name</span>
+              <input id="brandingBusinessName" type="text" placeholder="Example: Vancouver Fitness Coaching">
+            </label>
+
+            <div class="drawer-grid">
+              <label class="field">
+                <span>Accent color</span>
+                <input id="brandingAccent" type="color" value="#8fd4ff" aria-label="Accent color">
+              </label>
+              <label class="field">
+                <span>Accent deep</span>
+                <input id="brandingAccentDeep" type="color" value="#2f79b8" aria-label="Accent deep color">
+              </label>
+            </div>
+
+            <div class="custom-fields-block" aria-label="Time and receipts">
+              <div class="custom-fields-head">
+                <strong>Time &amp; receipts</strong>
+              </div>
+              <div class="more-links">
+                <a class="ghost-button" href="./time-settings.html">Time settings</a>
+                <a class="ghost-button" href="./currency-receipts.html">Currency &amp; receipts</a>
+              </div>
+            </div>
+
+            <div class="custom-fields-block" aria-label="Logo upload">
+              <div class="custom-fields-head">
+                <strong>Logo</strong>
+                <button id="brandingClearLogoBtn" class="ghost-button" type="button">Clear logo</button>
+              </div>
+              <div class="branding-logo-row">
+                <img id="brandingLogoPreview" class="branding-logo-preview" alt="Logo preview" hidden>
+                <div class="branding-logo-controls">
+                  <label class="toolbar-note-link toolbar-file-label menu-file-label" for="brandingLogoInput">Upload logo (PNG/JPG)</label>
+                  <input id="brandingLogoInput" type="file" accept="image/*" hidden>
+                  <p class="custom-fields-hint">Tip: keep the logo small. Large images can fill storage on iPhone.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="customer-form-actions">
+              <button id="brandingResetBtn" class="ghost-button danger-button" type="button">Reset to defaults</button>
+              <div class="customer-form-actions-right">
+                <button class="primary-button" type="submit">Save</button>
+              </div>
+            </div>
+
+            <p id="brandingStatus" class="appointment-empty" aria-live="polite"></p>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <script src="./branding.js"></script>
+    <script>
+      (function () {
+        const branding = window.CalApptBranding;
+        if (!branding) return;
+
+        const elements = {
+          form: document.getElementById("brandingForm"),
+          name: document.getElementById("brandingBusinessName"),
+          accent: document.getElementById("brandingAccent"),
+          accentDeep: document.getElementById("brandingAccentDeep"),
+          logoInput: document.getElementById("brandingLogoInput"),
+          logoPreview: document.getElementById("brandingLogoPreview"),
+          clearLogoBtn: document.getElementById("brandingClearLogoBtn"),
+          resetBtn: document.getElementById("brandingResetBtn"),
+          status: document.getElementById("brandingStatus")
+        };
+
+        function setStatus(message) {
+          if (!elements.status) return;
+          elements.status.textContent = message;
+        }
+
+        function loadSettings() {
+          const settings = branding.readSettings();
+          if (elements.name) elements.name.value = settings.businessName || "";
+          if (elements.accent) elements.accent.value = settings.accent || "#8fd4ff";
+          if (elements.accentDeep) elements.accentDeep.value = settings.accentDeep || "#2f79b8";
+
+          const logo = String(settings.logoDataUrl || "").trim();
+          if (elements.logoPreview) {
+            if (logo) {
+              elements.logoPreview.src = logo;
+              elements.logoPreview.hidden = false;
+            } else {
+              elements.logoPreview.hidden = true;
+              elements.logoPreview.removeAttribute("src");
+            }
+          }
+
+          setStatus("Saved settings are stored on this device.");
+        }
+
+        function buildNextSettings(extra = {}) {
+          const current = branding.readSettings();
+          return {
+            ...current,
+            businessName: (elements.name?.value || "").trim(),
+            accent: elements.accent?.value || "",
+            accentDeep: elements.accentDeep?.value || "",
+            ...extra
+          };
+        }
+
+        elements.form?.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const result = branding.writeSettings(buildNextSettings());
+          if (!result.ok) return;
+          branding.applyBranding(result.settings);
+          setStatus("Saved. Branding is applied immediately.");
+        });
+
+        elements.resetBtn?.addEventListener("click", () => {
+          const shouldReset = window.confirm("Reset branding/settings back to defaults?");
+          if (!shouldReset) return;
+          try {
+            window.localStorage.removeItem(branding.STORAGE_KEY);
+          } catch {}
+          loadSettings();
+          branding.applyBranding(branding.readSettings());
+          setStatus("Reset to defaults.");
+        });
+
+        elements.clearLogoBtn?.addEventListener("click", () => {
+          const next = buildNextSettings({ logoDataUrl: "" });
+          const result = branding.writeSettings(next);
+          if (!result.ok) return;
+          loadSettings();
+          branding.applyBranding(result.settings);
+          setStatus("Logo cleared.");
+        });
+
+        elements.logoInput?.addEventListener("change", () => {
+          const file = elements.logoInput?.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const dataUrl = String(reader.result || "").trim();
+            if (!dataUrl.startsWith("data:image/")) {
+              setStatus("That file doesn't look like an image.");
+              return;
+            }
+            const result = branding.writeSettings(buildNextSettings({ logoDataUrl: dataUrl }));
+            if (!result.ok) return;
+            loadSettings();
+            branding.applyBranding(result.settings);
+            setStatus("Logo saved.");
+          };
+          reader.onerror = () => setStatus("Could not read that image.");
+          reader.readAsDataURL(file);
+        });
+
+        loadSettings();
+        branding.applyBranding(branding.readSettings());
+      })();
+    </script>
+  </body>
+</html>

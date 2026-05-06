@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Time Settings &middot; CalAppt</title>
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="./apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="./apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="CalAppt">
+    <meta name="application-name" content="CalAppt">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="topbar-home-link" href="./index.html" aria-label="Back to Calendar">
+          <img data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
+        </a>
+        <div class="topbar-copy">
+          <p class="eyebrow" data-brand-name="true">CalAppt</p>
+          <h1>Time Settings</h1>
+          <p class="lede">Set a time zone label for statements and exports.</p>
+        </div>
+        <div class="week-toolbar">
+          <a class="ghost-button" href="./index.html">Back to Calendar</a>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="panel">
+          <div class="panel-head calendar-head">
+            <div>
+              <p class="eyebrow">Time zone</p>
+              <h2>Business Time Zone</h2>
+            </div>
+          </div>
+
+          <form id="timeSettingsForm" class="customer-form">
+            <label class="field field-wide">
+              <span>Time zone (IANA)</span>
+              <input id="timeZoneInput" type="text" placeholder="America/Vancouver">
+            </label>
+            <p class="custom-fields-hint">
+              Tip: This doesn't change your device clock. It is shown on statements and exports so timestamps match your business. If you set a Weather city, CalAppt will suggest a matching time zone automatically.
+            </p>
+            <div class="customer-form-actions">
+              <button id="timeSettingsResetBtn" class="ghost-button danger-button" type="button">Clear time zone</button>
+              <div class="customer-form-actions-right">
+                <button class="primary-button" type="submit">Save</button>
+              </div>
+            </div>
+            <p id="timeSettingsStatus" class="appointment-empty" aria-live="polite"></p>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <script src="./branding.js"></script>
+    <script>
+      (function () {
+        const branding = window.CalApptBranding;
+        if (!branding) return;
+
+        const elements = {
+          form: document.getElementById("timeSettingsForm"),
+          timeZone: document.getElementById("timeZoneInput"),
+          resetBtn: document.getElementById("timeSettingsResetBtn"),
+          status: document.getElementById("timeSettingsStatus")
+        };
+
+        function setStatus(message) {
+          if (!elements.status) return;
+          elements.status.textContent = message;
+        }
+
+        function loadSettings() {
+          const settings = branding.readSettings();
+          if (elements.timeZone) elements.timeZone.value = settings.timeZone || "";
+          setStatus("Saved settings are stored on this device.");
+        }
+
+        function buildNextSettings(extra = {}) {
+          const current = branding.readSettings();
+          return {
+            ...current,
+            timeZone: (elements.timeZone?.value || "").trim(),
+            ...extra
+          };
+        }
+
+        elements.form?.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const result = branding.writeSettings(buildNextSettings());
+          if (!result.ok) return;
+          branding.applyBranding(result.settings);
+          setStatus("Saved.");
+        });
+
+        elements.resetBtn?.addEventListener("click", () => {
+          const shouldClear = window.confirm("Clear time zone?");
+          if (!shouldClear) return;
+          const result = branding.writeSettings(buildNextSettings({ timeZone: "" }));
+          if (!result.ok) return;
+          loadSettings();
+          branding.applyBranding(result.settings);
+          setStatus("Cleared.");
+        });
+
+        loadSettings();
+        branding.applyBranding(branding.readSettings());
+      })();
+    </script>
+  </body>
+</html>

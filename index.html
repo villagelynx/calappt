@@ -19,8 +19,8 @@
       <div class="home-layout">
         <aside class="home-sidebar" aria-label="Menu">
           <a class="home-sidebar-brand" href="./" aria-label="CalAppt.com">
-            <img class="home-sidebar-logo" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="28" height="28" decoding="async">
-            <span class="home-brand-name">CalAppt.com</span>
+            <img class="home-sidebar-logo" data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="28" height="28" decoding="async">
+            <span class="home-brand-name" data-brand-name="true">CalAppt.com</span>
           </a>
 
           <nav class="home-sidebar-nav" aria-label="Primary navigation">
@@ -51,6 +51,26 @@
               </span>
               <span>Payments</span>
             </a>
+            <a class="home-sidebar-link" href="./setup-guide.html">
+              <span class="home-sidebar-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <path d="M8 6h12M8 12h12M8 18h12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+                  <path d="M4.5 6.2l1.2 1.2 2.6-2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <path d="M4.5 12.2l1.2 1.2 2.6-2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+                  <path d="M4.5 18.2l1.2 1.2 2.6-2.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+              </span>
+              <span>Setup Guide</span>
+            </a>
+            <a class="home-sidebar-link" href="./settings.html">
+              <span class="home-sidebar-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                  <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"></circle>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33 1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+                </svg>
+              </span>
+              <span>Settings</span>
+            </a>
             <a class="home-sidebar-link" href="./backups.html">
               <span class="home-sidebar-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
@@ -60,15 +80,6 @@
                 </svg>
               </span>
               <span>Backups</span>
-            </a>
-            <a class="home-sidebar-link" href="./weather-settings.html">
-              <span class="home-sidebar-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"></circle>
-                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33 1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82 1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
-                </svg>
-              </span>
-              <span>Settings</span>
             </a>
             <a class="home-sidebar-link" href="./more.html">
               <span class="home-sidebar-icon" aria-hidden="true">
@@ -144,6 +155,9 @@
                     <option value="month">Month</option>
                     <option value="agenda">Agenda</option>
                   </select>
+                </label>
+                <label id="mobileEmployeeSelectLabel" class="home-mobile-view-select home-mobile-employee-select" aria-label="Employee" hidden>
+                  <select id="mobileEmployeeSelect" class="home-mobile-select"></select>
                 </label>
                 <button id="addBtn" class="ghost-icon-button topbar-add-button" type="button" aria-label="Add">+</button>
                 <button id="menuBtn" class="ghost-icon-button topbar-menu-button" type="button" aria-label="Menu">&#9776;</button>
@@ -278,20 +292,25 @@
       <div class="menu-body">
           <div class="menu-actions">
            <div class="menu-week-nav" aria-label="Week navigation">
-             <button id="menuPrevWeekBtn" class="secondary-button" type="button">Previous Week</button>
-             <button id="menuNextWeekBtn" class="secondary-button" type="button">Next Week</button>
+            <button id="menuPrevWeekBtn" class="secondary-button" type="button">Previous Week</button>
+            <button id="menuNextWeekBtn" class="secondary-button" type="button">Next Week</button>
            </div>
-            <a class="secondary-button" href="./how-it-works.html">How it works</a>
-            <a class="secondary-button" href="./why-calappt.html">Why CalAppt</a>
-            <a class="secondary-button" href="./payments.html">Payments</a>
+             <a class="secondary-button" href="./how-it-works.html">How it works</a>
+             <a class="secondary-button" href="./why-calappt.html">Why CalAppt</a>
+             <a class="secondary-button" href="./business-templates.html">Business templates</a>
+             <a class="secondary-button" href="./payments.html">Payments</a>
             <a class="secondary-button" href="./monthly-statement.html">Monthly statement</a>
             <button id="exportMonthlyStatementBtn" class="secondary-button" type="button">Export monthly statement (Excel .csv)</button>
             <a class="secondary-button" href="./yearly-statement.html">Yearly statement</a>
             <button id="exportYearlyStatementBtn" class="secondary-button" type="button">Export year-end statement (Excel .csv)</button>
             <a class="secondary-button" href="./contacts-import.html">Import contacts</a>
-           <a class="secondary-button" href="./weather-settings.html">Weather settings</a>
-           <a class="secondary-button" href="./email-settings.html">Email settings</a>
-          <a class="secondary-button" href="./admin.html">Admin</a>
+           <a class="secondary-button" href="./settings.html">Settings</a>
+           <a class="secondary-button" href="./branding-settings.html">Business profile</a>
+           <a class="secondary-button" href="./currency-receipts.html">Currency &amp; receipts</a>
+           <a class="secondary-button" href="./time-settings.html">Time settings</a>
+           <a class="secondary-button" href="./weather-settings.html">Weather</a>
+           <a class="secondary-button" href="./email-settings.html">Email</a>
+           <a class="secondary-button" href="./admin.html">Admin</a>
           <button id="emailAgendaBtn" class="secondary-button" type="button">Email weekly agenda</button>
           <button id="emailFeaturesBtn" class="secondary-button" type="button">Email feature list</button>
           <button id="exportBackupBtn" class="secondary-button" type="button">Export Backup</button>
@@ -315,7 +334,7 @@
       <div class="drawer-head">
         <div>
           <p class="eyebrow">Appointment</p>
-          <h2 id="drawerTitle">Schedule Session</h2>
+          <h2 id="drawerTitle">Schedule Appointment</h2>
         </div>
         <button id="closeDrawerBtn" class="ghost-icon-button" type="button" aria-label="Close scheduler">&times;</button>
       </div>
@@ -361,6 +380,11 @@
           </label>
         </div>
 
+        <label id="appointmentEmployeeField" class="field field-wide">
+          <span>Employee</span>
+          <select id="appointmentEmployeeId"></select>
+        </label>
+
         <div class="drawer-grid">
           <label class="field">
             <span>Start Time</span>
@@ -372,14 +396,56 @@
           </label>
         </div>
 
+        <label id="appointmentSportField" class="field field-wide">
+          <span>Service type</span>
+          <select id="appointmentSportId"></select>
+        </label>
+
         <label class="field field-wide">
-          <span>Court / Location</span>
-          <input id="court" type="text" placeholder="Example: Court 2 (UBC)">
+          <span>Location</span>
+          <input id="court" type="text" placeholder="Example: 123 Main St (On-site)">
         </label>
 
         <div class="drawer-grid">
           <label class="field">
-            <span>Payment ($)</span>
+            <span>Mode</span>
+            <select id="appointmentLocationMode">
+              <option value="onsite">On-site</option>
+              <option value="remote">Remote</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Status</span>
+            <select id="appointmentStatus">
+              <option value="scheduled">Scheduled</option>
+              <option value="confirmed">Confirmed</option>
+              <option value="completed">Completed</option>
+              <option value="no_show">No-show</option>
+              <option value="canceled">Canceled</option>
+              <option value="refunded">Refunded</option>
+            </select>
+          </label>
+        </div>
+
+        <label class="field field-wide">
+          <span>Address / Link</span>
+          <input id="appointmentLocationAddress" type="text" placeholder="Example: 123 Main St (with unit code) or Zoom link">
+        </label>
+
+        <div class="drawer-grid">
+          <label class="field">
+            <span>Travel (min)</span>
+            <input id="appointmentTravelMinutes" type="number" inputmode="numeric" min="0" step="5" placeholder="0">
+          </label>
+          <label class="field">
+            <span>Buffer (min)</span>
+            <input id="appointmentBufferMinutes" type="number" inputmode="numeric" min="0" step="5" placeholder="0">
+          </label>
+        </div>
+
+        <div class="drawer-grid">
+          <label class="field">
+            <span id="appointmentAmountLabel">Payment</span>
             <input
               id="appointmentAmount"
               type="number"
@@ -400,7 +466,7 @@
 
         <label class="field field-wide">
           <span>Note</span>
-          <textarea id="appointmentNote" rows="4" placeholder="Lesson focus, reminder, or details"></textarea>
+          <textarea id="appointmentNote" rows="4" placeholder="Notes, reminders, or job details"></textarea>
         </label>
 
         <div id="appointmentContactActions" class="drawer-contact-actions" hidden>
@@ -452,6 +518,8 @@
       </a>
     </nav>
 
+    <script src="./branding.js"></script>
+    <script src="./billing.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>

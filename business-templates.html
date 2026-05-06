@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Business Templates &middot; CalAppt</title>
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="./apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="./apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="CalAppt">
+    <meta name="application-name" content="CalAppt">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body class="page-templates has-mobile-tabbar">
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="topbar-home-link" href="./index.html" aria-label="Back to Calendar">
+          <img data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
+        </a>
+        <div class="topbar-copy">
+          <div class="topbar-headline">
+            <a class="topbar-logo-link" href="./index.html" aria-label="Back to Calendar"><img class="topbar-logo" data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="54" height="54" decoding="async"></a>
+            <h1>Business Templates</h1>
+          </div>
+          <p class="lede">Pick a business type to preload suggested service types (you can edit them anytime).</p>
+        </div>
+        <div class="week-toolbar">
+          <a class="ghost-button" href="./index.html">Back to Calendar</a>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="panel" aria-label="Business template chooser">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Templates</p>
+              <h2>Choose a Business Template</h2>
+            </div>
+            <div class="customer-form-actions-right">
+              <button id="openCreateTemplateBtn" class="secondary-button" type="button">Create template</button>
+            </div>
+          </div>
+
+          <label class="field search-field">
+            <span>Search</span>
+            <input id="templateSearch" type="search" placeholder="Search templates">
+          </label>
+
+          <section id="createTemplatePanel" class="template-create-panel" aria-label="Create custom template" hidden>
+            <div class="template-create-head">
+              <div>
+                <p class="eyebrow">Custom</p>
+                <h3>Create a Custom Template</h3>
+              </div>
+            </div>
+
+            <form id="createTemplateForm" class="drawer-form">
+              <label class="field">
+                <span>Business name</span>
+                <input id="customTemplateLabel" type="text" autocomplete="off" placeholder="e.g., My Business">
+              </label>
+
+              <label class="field">
+                <span>Description (optional)</span>
+                <input id="customTemplateDescription" type="text" autocomplete="off" placeholder="A short note shown in the list">
+              </label>
+
+              <div class="template-create-services">
+                <p class="eyebrow">Service types (up to 5)</p>
+                <label class="field">
+                  <span>Service 1</span>
+                  <input id="customTemplateService1" type="text" autocomplete="off" placeholder="Session">
+                </label>
+                <label class="field">
+                  <span>Service 2</span>
+                  <input id="customTemplateService2" type="text" autocomplete="off" placeholder="Assessment">
+                </label>
+                <label class="field">
+                  <span>Service 3</span>
+                  <input id="customTemplateService3" type="text" autocomplete="off" placeholder="Follow-up">
+                </label>
+                <label class="field">
+                  <span>Service 4</span>
+                  <input id="customTemplateService4" type="text" autocomplete="off" placeholder="Consultation">
+                </label>
+                <label class="field">
+                  <span>Service 5</span>
+                  <input id="customTemplateService5" type="text" autocomplete="off" placeholder="Other">
+                </label>
+              </div>
+
+              <div class="template-create-actions">
+                <button id="cancelCreateTemplateBtn" class="ghost-button" type="button">Cancel</button>
+                <button id="saveCreateTemplateBtn" class="primary-button" type="submit">Save template</button>
+              </div>
+            </form>
+
+            <p class="template-footnote">Saved templates stay on this device (included in backups).</p>
+          </section>
+
+          <div id="templateList" class="template-list" role="list"></div>
+          <p class="template-footnote">Tip: selecting a template doesn’t change anything until you click <strong>Apply</strong>.</p>
+        </section>
+
+        <section class="panel" aria-label="Selected template details">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Selected</p>
+              <h2 id="templateTitle">Pick a template</h2>
+            </div>
+          </div>
+
+          <p id="templateDescription" class="lede template-description">Select a business type on the left to preview suggested service types.</p>
+
+          <div class="template-detail">
+            <p class="eyebrow">Suggested Service Types</p>
+            <div id="templateServices" class="template-services"></div>
+          </div>
+
+          <div class="customer-form-actions template-actions">
+            <button id="applyTemplateBtn" class="primary-button" type="button" disabled>Apply service types</button>
+            <button id="clearTemplateBtn" class="ghost-button" type="button">Clear selection</button>
+          </div>
+
+          <p id="templateStatus" class="appointment-empty" aria-live="polite"></p>
+        </section>
+      </main>
+    </div>
+
+    <nav class="mobile-tabbar" aria-label="Primary">
+      <a class="mobile-tabbar-item" href="./index.html" aria-label="Calendar">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="4" y="5" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M8 3v4M16 3v4M4 9h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Calendar</span>
+      </a>
+      <a class="mobile-tabbar-item" href="./customers.html" aria-label="Customers">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 12.2a4.4 4.4 0 1 0 0-8.8 4.4 4.4 0 0 0 0 8.8Z" fill="currentColor"></path>
+          <path d="M4 21v-0.5c0-4.2 3.6-7.2 8-7.2s8 3 8 7.2V21" fill="currentColor"></path>
+        </svg>
+        <span>Customers</span>
+      </a>
+      <a class="mobile-tabbar-item" href="./payments.html" aria-label="Payments">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M3 10h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M7 15h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Payments</span>
+      </a>
+      <a class="mobile-tabbar-item" href="./more.html" aria-label="More">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="6" cy="12" r="1.6" fill="currentColor"/>
+          <circle cx="12" cy="12" r="1.6" fill="currentColor"/>
+          <circle cx="18" cy="12" r="1.6" fill="currentColor"/>
+        </svg>
+        <span>More</span>
+      </a>
+    </nav>
+
+    <script src="./branding.js"></script>
+    <script>
+      (function () {
+        const STORAGE_KEYS = {
+          sports: "coach_appointment_calendar_sports",
+          selectedTemplate: "coach_appointment_calendar_business_template",
+          customTemplates: "coach_appointment_calendar_custom_business_templates"
+        };
+
+        const ICON_KEYS = ["tennis", "pickleball", "soccer", "basketball", "baseball", "hockey", "swim", "fitness"];
+        const SERVICE_COLOR_PALETTE = ["#49dcb1", "#8fd4ff", "#ffb84d", "#6fb8ff", "#f484c4"];
+
+        const TEMPLATES = [
+          {
+            id: "personal_trainer",
+            label: "Personal Trainer",
+            description: "Sessions, assessments, and programs.",
+            services: [
+              { name: "Training Session", iconKey: "fitness", color: "#49dcb1" },
+              { name: "Fitness Assessment", iconKey: "swim", color: "#8fd4ff" },
+              { name: "Program Design", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Group Class", iconKey: "soccer", color: "#6fb8ff" },
+              { name: "Nutrition Consult", iconKey: "baseball", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "landscaper",
+            label: "Landscaper / Lawn Care",
+            description: "Estimates, routes, and seasonal work.",
+            services: [
+              { name: "Estimate", iconKey: "tennis", color: "#8fd4ff" },
+              { name: "Weekly Maintenance", iconKey: "soccer", color: "#49dcb1" },
+              { name: "Cleanup / Haul Away", iconKey: "baseball", color: "#ffb84d" },
+              { name: "Sprinkler / Irrigation", iconKey: "swim", color: "#6fb8ff" },
+              { name: "Seasonal Service", iconKey: "basketball", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "handyman",
+            label: "Handyman",
+            description: "Small jobs, estimates, and follow-ups.",
+            services: [
+              { name: "Estimate", iconKey: "tennis", color: "#8fd4ff" },
+              { name: "Repair Visit", iconKey: "baseball", color: "#49dcb1" },
+              { name: "Install", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Maintenance", iconKey: "soccer", color: "#6fb8ff" },
+              { name: "Return Visit", iconKey: "hockey", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "plumber",
+            label: "Plumber",
+            description: "On-site calls, estimates, and repairs.",
+            services: [
+              { name: "Service Call", iconKey: "swim", color: "#49dcb1" },
+              { name: "Estimate", iconKey: "tennis", color: "#8fd4ff" },
+              { name: "Repair", iconKey: "baseball", color: "#ffb84d" },
+              { name: "Install / Replace", iconKey: "basketball", color: "#6fb8ff" },
+              { name: "Emergency", iconKey: "hockey", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "cleaner",
+            label: "Cleaner / Housekeeping",
+            description: "Recurring cleans and move-in/move-out.",
+            services: [
+              { name: "Standard Clean", iconKey: "tennis", color: "#49dcb1" },
+              { name: "Deep Clean", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Move-out Clean", iconKey: "baseball", color: "#8fd4ff" },
+              { name: "Airbnb Turnover", iconKey: "soccer", color: "#6fb8ff" },
+              { name: "Walkthrough", iconKey: "hockey", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "mobile_detailer",
+            label: "Mobile Car Detailer",
+            description: "Packages, add-ons, and recurring clients.",
+            services: [
+              { name: "Interior Detail", iconKey: "soccer", color: "#49dcb1" },
+              { name: "Exterior Detail", iconKey: "swim", color: "#8fd4ff" },
+              { name: "Full Detail Package", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Ceramic Coating", iconKey: "hockey", color: "#6fb8ff" },
+              { name: "Maintenance Wash", iconKey: "tennis", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "hair_stylist",
+            label: "Hair Stylist / Barber",
+            description: "Appointments, touch-ups, and consultations.",
+            services: [
+              { name: "Cut", iconKey: "tennis", color: "#49dcb1" },
+              { name: "Color", iconKey: "basketball", color: "#f484c4" },
+              { name: "Consultation", iconKey: "soccer", color: "#8fd4ff" },
+              { name: "Beard Trim", iconKey: "baseball", color: "#ffb84d" },
+              { name: "Style / Blowout", iconKey: "swim", color: "#6fb8ff" }
+            ]
+          },
+          {
+            id: "massage_physio",
+            label: "Massage / Physio Clinic",
+            description: "Treatments, follow-ups, and initial assessments.",
+            services: [
+              { name: "Initial Assessment", iconKey: "swim", color: "#8fd4ff" },
+              { name: "Treatment", iconKey: "fitness", color: "#49dcb1" },
+              { name: "Follow-up", iconKey: "tennis", color: "#6fb8ff" },
+              { name: "Rehab Plan", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Reassessment", iconKey: "soccer", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "tutor",
+            label: "Tutor / Music Teacher",
+            description: "Recurring sessions and homework follow-up.",
+            services: [
+              { name: "Tutoring Session", iconKey: "tennis", color: "#49dcb1" },
+              { name: "Exam Prep", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Music Lesson", iconKey: "soccer", color: "#8fd4ff" },
+              { name: "Parent Check-in", iconKey: "hockey", color: "#6fb8ff" },
+              { name: "Planning / Curriculum", iconKey: "baseball", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "pet_services",
+            label: "Pet Groomer / Dog Walker / Pet Sitter",
+            description: "Walks, sits, grooming, and pickups.",
+            services: [
+              { name: "Dog Walk", iconKey: "soccer", color: "#49dcb1" },
+              { name: "Pet Sitting", iconKey: "tennis", color: "#8fd4ff" },
+              { name: "Grooming", iconKey: "basketball", color: "#f484c4" },
+              { name: "Pickup / Drop-off", iconKey: "baseball", color: "#ffb84d" },
+              { name: "Meet & Greet", iconKey: "hockey", color: "#6fb8ff" }
+            ]
+          },
+          {
+            id: "photo_video",
+            label: "Photographer / Videographer",
+            description: "Sessions, edits, and deliverables.",
+            services: [
+              { name: "Shoot", iconKey: "tennis", color: "#49dcb1" },
+              { name: "Consultation", iconKey: "soccer", color: "#8fd4ff" },
+              { name: "Editing", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Delivery", iconKey: "hockey", color: "#6fb8ff" },
+              { name: "Event Coverage", iconKey: "baseball", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "dj_event_vendor",
+            label: "DJ / Event Vendor",
+            description: "Bookings, site visits, and setup.",
+            services: [
+              { name: "Consultation", iconKey: "soccer", color: "#8fd4ff" },
+              { name: "Site Visit", iconKey: "tennis", color: "#49dcb1" },
+              { name: "Event", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Setup / Teardown", iconKey: "baseball", color: "#6fb8ff" },
+              { name: "Follow-up", iconKey: "hockey", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "home_inspector",
+            label: "Home Inspector / Appraiser",
+            description: "Inspections, reports, and follow-ups.",
+            services: [
+              { name: "Inspection", iconKey: "tennis", color: "#49dcb1" },
+              { name: "Appraisal", iconKey: "basketball", color: "#8fd4ff" },
+              { name: "Report Delivery", iconKey: "hockey", color: "#6fb8ff" },
+              { name: "Reinspection", iconKey: "soccer", color: "#ffb84d" },
+              { name: "Consultation", iconKey: "baseball", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "real_estate",
+            label: "Real Estate Agent",
+            description: "Showings, inspections, and closings.",
+            services: [
+              { name: "Showing", iconKey: "tennis", color: "#49dcb1" },
+              { name: "Open House", iconKey: "basketball", color: "#8fd4ff" },
+              { name: "Client Meeting", iconKey: "soccer", color: "#ffb84d" },
+              { name: "Inspection Coordination", iconKey: "hockey", color: "#6fb8ff" },
+              { name: "Closing", iconKey: "baseball", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "hvac_electrician",
+            label: "HVAC / Electrician",
+            description: "Service calls, installs, and maintenance.",
+            services: [
+              { name: "Service Call", iconKey: "swim", color: "#49dcb1" },
+              { name: "Estimate", iconKey: "tennis", color: "#8fd4ff" },
+              { name: "Install", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Maintenance", iconKey: "soccer", color: "#6fb8ff" },
+              { name: "Emergency", iconKey: "hockey", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "pest_control",
+            label: "Pest Control",
+            description: "Inspections, treatments, and rechecks.",
+            services: [
+              { name: "Inspection", iconKey: "tennis", color: "#8fd4ff" },
+              { name: "Treatment", iconKey: "soccer", color: "#49dcb1" },
+              { name: "Follow-up", iconKey: "hockey", color: "#6fb8ff" },
+              { name: "Preventative Service", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Emergency", iconKey: "baseball", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "movers",
+            label: "Movers",
+            description: "Estimates, moves, and walkthroughs.",
+            services: [
+              { name: "Estimate", iconKey: "tennis", color: "#8fd4ff" },
+              { name: "Move", iconKey: "baseball", color: "#49dcb1" },
+              { name: "Packing", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Delivery", iconKey: "soccer", color: "#6fb8ff" },
+              { name: "Walkthrough", iconKey: "hockey", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "it_consultant",
+            label: "IT Consultant / MSP",
+            description: "On-site visits, remote help, and installs.",
+            services: [
+              { name: "On-site Visit", iconKey: "tennis", color: "#49dcb1" },
+              { name: "Remote Support", iconKey: "soccer", color: "#8fd4ff" },
+              { name: "Install / Setup", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Maintenance", iconKey: "hockey", color: "#6fb8ff" },
+              { name: "Consultation", iconKey: "baseball", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "notary",
+            label: "Notary",
+            description: "Signings, witness, and mobile visits.",
+            services: [
+              { name: "Signing", iconKey: "tennis", color: "#49dcb1" },
+              { name: "Witness", iconKey: "soccer", color: "#8fd4ff" },
+              { name: "Mobile Visit", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Document Review", iconKey: "hockey", color: "#6fb8ff" },
+              { name: "Follow-up", iconKey: "baseball", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "childcare",
+            label: "Babysitter / Nanny",
+            description: "Recurring shifts and one-off bookings.",
+            services: [
+              { name: "Shift", iconKey: "tennis", color: "#49dcb1" },
+              { name: "Recurring Schedule", iconKey: "soccer", color: "#8fd4ff" },
+              { name: "Pickup / Drop-off", iconKey: "baseball", color: "#ffb84d" },
+              { name: "Interview", iconKey: "hockey", color: "#6fb8ff" },
+              { name: "Date Night", iconKey: "basketball", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "fitness_instructor",
+            label: "Yoga / Pilates / Dance Instructor",
+            description: "Private sessions, classes, and workshops.",
+            services: [
+              { name: "Private Session", iconKey: "fitness", color: "#49dcb1" },
+              { name: "Class", iconKey: "soccer", color: "#8fd4ff" },
+              { name: "Workshop", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Assessment", iconKey: "swim", color: "#6fb8ff" },
+              { name: "Follow-up", iconKey: "hockey", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "therapist",
+            label: "Therapist",
+            description: "Sessions, intakes, and follow-ups.",
+            services: [
+              { name: "Session", iconKey: "fitness", color: "#49dcb1" },
+              { name: "Intake", iconKey: "swim", color: "#8fd4ff" },
+              { name: "Follow-up", iconKey: "tennis", color: "#6fb8ff" },
+              { name: "Assessment", iconKey: "soccer", color: "#ffb84d" },
+              { name: "Treatment Plan", iconKey: "basketball", color: "#f484c4" }
+            ]
+          },
+          {
+            id: "coach",
+            label: "Coach",
+            description: "Sessions, check-ins, and planning.",
+            services: [
+              { name: "Session", iconKey: "fitness", color: "#49dcb1" },
+              { name: "Accountability Check-in", iconKey: "soccer", color: "#8fd4ff" },
+              { name: "Planning", iconKey: "basketball", color: "#ffb84d" },
+              { name: "Intake", iconKey: "swim", color: "#6fb8ff" },
+              { name: "Follow-up", iconKey: "tennis", color: "#f484c4" }
+            ]
+          }
+        ];
+
+        const elements = {
+          search: document.getElementById("templateSearch"),
+          list: document.getElementById("templateList"),
+          title: document.getElementById("templateTitle"),
+          description: document.getElementById("templateDescription"),
+          services: document.getElementById("templateServices"),
+          applyBtn: document.getElementById("applyTemplateBtn"),
+          clearBtn: document.getElementById("clearTemplateBtn"),
+          status: document.getElementById("templateStatus"),
+          createPanel: document.getElementById("createTemplatePanel"),
+          openCreateBtn: document.getElementById("openCreateTemplateBtn"),
+          createForm: document.getElementById("createTemplateForm"),
+          createLabel: document.getElementById("customTemplateLabel"),
+          createDescription: document.getElementById("customTemplateDescription"),
+          createServices: [
+            document.getElementById("customTemplateService1"),
+            document.getElementById("customTemplateService2"),
+            document.getElementById("customTemplateService3"),
+            document.getElementById("customTemplateService4"),
+            document.getElementById("customTemplateService5")
+          ],
+          cancelCreateBtn: document.getElementById("cancelCreateTemplateBtn")
+        };
+
+        const safeJsonParse = (value, fallback) => {
+          if (!value) return fallback;
+          try {
+            const parsed = JSON.parse(value);
+            return parsed ?? fallback;
+          } catch {
+            return fallback;
+          }
+        };
+
+        const readSelectedTemplateId = () => {
+          try {
+            return window.localStorage.getItem(STORAGE_KEYS.selectedTemplate) || "";
+          } catch {
+            return "";
+          }
+        };
+
+        const readCustomTemplates = () => {
+          try {
+            const raw = window.localStorage.getItem(STORAGE_KEYS.customTemplates);
+            const parsed = safeJsonParse(raw, []);
+            if (!Array.isArray(parsed)) return [];
+            return parsed
+              .filter((entry) => entry && typeof entry.id === "string" && typeof entry.label === "string")
+              .map((entry) => ({
+                id: String(entry.id || "").trim(),
+                label: String(entry.label || "").trim() || "Custom",
+                description: typeof entry.description === "string" ? String(entry.description).trim() : "",
+                services: Array.isArray(entry.services)
+                  ? entry.services
+                      .filter((svc) => svc && typeof svc.name === "string" && svc.name.trim())
+                      .slice(0, 12)
+                      .map((svc, index) => ({
+                        name: String(svc.name || "").trim(),
+                        iconKey: ICON_KEYS.includes(svc.iconKey) ? svc.iconKey : ICON_KEYS[index % ICON_KEYS.length],
+                        color: String(svc.color || SERVICE_COLOR_PALETTE[index % SERVICE_COLOR_PALETTE.length])
+                      }))
+                  : []
+              }))
+              .filter((entry) => entry.id && entry.label);
+          } catch {
+            return [];
+          }
+        };
+
+        const writeCustomTemplates = (templates) => {
+          const safeList = (Array.isArray(templates) ? templates : [])
+            .filter((entry) => entry && typeof entry.id === "string" && typeof entry.label === "string")
+            .map((entry) => ({
+              id: String(entry.id || "").trim(),
+              label: String(entry.label || "").trim(),
+              description: typeof entry.description === "string" ? String(entry.description).trim() : "",
+              services: Array.isArray(entry.services)
+                ? entry.services
+                    .filter((svc) => svc && typeof svc.name === "string" && svc.name.trim())
+                    .slice(0, 12)
+                    .map((svc, index) => ({
+                      name: String(svc.name || "").trim(),
+                      iconKey: ICON_KEYS.includes(svc.iconKey) ? svc.iconKey : ICON_KEYS[index % ICON_KEYS.length],
+                      color: String(svc.color || SERVICE_COLOR_PALETTE[index % SERVICE_COLOR_PALETTE.length])
+                    }))
+                : []
+            }))
+            .filter((entry) => entry.id && entry.label);
+
+          try {
+            window.localStorage.setItem(STORAGE_KEYS.customTemplates, JSON.stringify(safeList));
+            return safeList;
+          } catch {
+            window.alert("Storage is full or unavailable on this device. Export a backup first, then clear old data.");
+            return null;
+          }
+        };
+
+        const writeSelectedTemplateId = (id) => {
+          try {
+            if (!id) window.localStorage.removeItem(STORAGE_KEYS.selectedTemplate);
+            else window.localStorage.setItem(STORAGE_KEYS.selectedTemplate, id);
+          } catch {}
+        };
+
+        const writeServiceTypes = (services) => {
+          const safeList = (Array.isArray(services) ? services : [])
+            .filter((entry) => entry && typeof entry.name === "string" && entry.name.trim())
+            .map((entry, index) => ({
+              id: `svc_${index + 1}`,
+              name: String(entry.name || "").trim(),
+              iconKey: ICON_KEYS.includes(entry.iconKey) ? entry.iconKey : "tennis",
+              color: String(entry.color || "#49dcb1")
+            }));
+
+          try {
+            window.localStorage.setItem(STORAGE_KEYS.sports, JSON.stringify(safeList));
+            return true;
+          } catch {
+            window.alert("Storage is full or unavailable on this device. Export a backup first, then clear old data.");
+            return false;
+          }
+        };
+
+        const setStatus = (message) => {
+          if (!elements.status) return;
+          elements.status.textContent = message;
+        };
+
+        let activeTemplateId = readSelectedTemplateId();
+        let filteredQuery = "";
+        let customTemplates = readCustomTemplates();
+
+        const getAllTemplates = () => [...TEMPLATES, ...customTemplates];
+        const getTemplateById = (id) => getAllTemplates().find((entry) => entry.id === id) || null;
+
+        const renderServicePreview = (template) => {
+          if (!elements.services) return;
+          if (!template) {
+            elements.services.innerHTML = "";
+            return;
+          }
+          const rows = (template.services || []).map((svc) => `
+            <div class="template-service-row" role="listitem">
+              <span class="template-service-dot" style="background:${escapeHtml(svc.color || "#49dcb1")}"></span>
+              <span class="template-service-name">${escapeHtml(svc.name)}</span>
+            </div>
+          `);
+          elements.services.innerHTML = rows.length ? `<div class="template-service-list" role="list">${rows.join("")}</div>` : "";
+        };
+
+        const renderActiveTemplate = () => {
+          const template = activeTemplateId ? getTemplateById(activeTemplateId) : null;
+          if (!template) {
+            if (elements.title) elements.title.textContent = "Pick a template";
+            if (elements.description) elements.description.textContent = "Select a business type on the left to preview suggested service types.";
+            renderServicePreview(null);
+            if (elements.applyBtn) elements.applyBtn.disabled = true;
+            setStatus("Nothing selected yet.");
+            return;
+          }
+
+          if (elements.title) elements.title.textContent = template.label;
+          if (elements.description) elements.description.textContent = template.description || "";
+          renderServicePreview(template);
+          if (elements.applyBtn) elements.applyBtn.disabled = false;
+          setStatus("Selection saved on this device.");
+        };
+
+        const renderList = () => {
+          if (!elements.list) return;
+          const q = filteredQuery.trim().toLowerCase();
+          const visible = getAllTemplates()
+            .filter((t) => {
+              if (!q) return true;
+              return `${t.label} ${t.description || ""}`.toLowerCase().includes(q);
+            })
+            .slice()
+            .sort((a, b) => String(a.label || "").localeCompare(String(b.label || ""), undefined, { sensitivity: "base" }));
+
+          if (!visible.length) {
+            elements.list.innerHTML = `<div class="appointment-empty">No templates match your search.</div>`;
+            return;
+          }
+
+          elements.list.innerHTML = visible.map((template) => {
+            const isActive = template.id === activeTemplateId;
+            const classes = ["ghost-button", "template-choice", isActive ? "is-active" : ""].filter(Boolean).join(" ");
+            const hover = template.description ? ` title="${escapeHtml(template.description)}"` : "";
+            return `
+              <button class="${escapeHtml(classes)}" type="button" data-template-id="${escapeHtml(template.id)}" role="listitem"${hover}>
+                <span class="template-choice-title">${escapeHtml(template.label)}</span>
+              </button>
+            `;
+          }).join("");
+
+          Array.from(elements.list.querySelectorAll("[data-template-id]")).forEach((node) => {
+            node.addEventListener("click", () => {
+              const id = node.getAttribute("data-template-id") || "";
+              activeTemplateId = id;
+              writeSelectedTemplateId(activeTemplateId);
+              renderList();
+              renderActiveTemplate();
+            });
+          });
+        };
+
+        function escapeHtml(value) {
+          return String(value ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#39;");
+        }
+
+        elements.search?.addEventListener("input", () => {
+          filteredQuery = String(elements.search?.value || "");
+          renderList();
+        });
+
+        elements.clearBtn?.addEventListener("click", () => {
+          activeTemplateId = "";
+          filteredQuery = "";
+          if (elements.search) elements.search.value = "";
+          writeSelectedTemplateId("");
+          renderList();
+          renderActiveTemplate();
+        });
+
+        const closeCreatePanel = () => {
+          if (!elements.createPanel) return;
+          elements.createPanel.hidden = true;
+        };
+
+        const openCreatePanel = () => {
+          if (!elements.createPanel) return;
+          elements.createPanel.hidden = false;
+          elements.createForm?.reset?.();
+          elements.createLabel?.focus?.();
+          try {
+            elements.createPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+          } catch {}
+        };
+
+        const buildCustomTemplateFromForm = () => {
+          const label = String(elements.createLabel?.value || "").trim();
+          const description = String(elements.createDescription?.value || "").trim();
+          const serviceNames = (elements.createServices || [])
+            .map((input) => String(input?.value || "").trim())
+            .filter(Boolean)
+            .slice(0, 5);
+
+          if (!label) {
+            window.alert("Please enter a business name for the template.");
+            elements.createLabel?.focus?.();
+            return null;
+          }
+
+          if (!serviceNames.length) {
+            window.alert("Add at least one service type (up to 5).");
+            elements.createServices?.[0]?.focus?.();
+            return null;
+          }
+
+          const id = `custom_${Date.now()}_${Math.random().toString(16).slice(2)}`;
+          return {
+            id,
+            label,
+            description: description || "Custom service types.",
+            services: serviceNames.map((name, index) => ({
+              name,
+              iconKey: ICON_KEYS[index % ICON_KEYS.length],
+              color: SERVICE_COLOR_PALETTE[index % SERVICE_COLOR_PALETTE.length]
+            }))
+          };
+        };
+
+        elements.openCreateBtn?.addEventListener("click", () => {
+          if (!elements.createPanel) return;
+          const isOpen = elements.createPanel.hidden === false;
+          if (isOpen) closeCreatePanel();
+          else openCreatePanel();
+        });
+
+        elements.cancelCreateBtn?.addEventListener("click", () => {
+          closeCreatePanel();
+        });
+
+        elements.createForm?.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const template = buildCustomTemplateFromForm();
+          if (!template) return;
+
+          const nextList = [...customTemplates, template];
+          const written = writeCustomTemplates(nextList);
+          if (!written) return;
+
+          customTemplates = written;
+          activeTemplateId = template.id;
+          writeSelectedTemplateId(activeTemplateId);
+
+          closeCreatePanel();
+          renderList();
+          renderActiveTemplate();
+          setStatus(`Saved custom template: ${template.label}.`);
+        });
+
+        elements.applyBtn?.addEventListener("click", () => {
+          const template = activeTemplateId ? getTemplateById(activeTemplateId) : null;
+          if (!template) return;
+          const label = template.label || "this template";
+          const shouldApply = window.confirm(`Apply ${label} service types? This will replace your current service types list.`);
+          if (!shouldApply) return;
+          const ok = writeServiceTypes(template.services || []);
+          if (ok) {
+            setStatus(`Applied: ${label}. These service types now appear in the appointment window.`);
+          }
+        });
+
+        renderList();
+        renderActiveTemplate();
+      })();
+    </script>
+  </body>
+</html>

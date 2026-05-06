@@ -28,6 +28,7 @@
         <div class="week-toolbar">
           <a class="ghost-button" href="./index.html">Back to Calendar</a>
           <a class="ghost-button" href="./contacts-import.html">Import contacts</a>
+          <a class="ghost-button" href="./business-templates.html">Business templates</a>
           <a class="ghost-button" href="./how-it-works.html">How it works</a>
         </div>
       </header>
@@ -102,10 +103,15 @@
           </div>
 
         <label class="field field-wide">
-          <span>Sport</span>
+          <span>Service Type</span>
           <select id="createCustomerSportId">
-            <option value="">No sport selected</option>
+            <option value="">No service type selected</option>
           </select>
+        </label>
+
+        <label class="field field-wide">
+          <span>Tags</span>
+          <input id="createCustomerTags" type="text" placeholder="Example: gate code, equipment, dog on site">
         </label>
 
         <label class="field field-wide">
@@ -155,6 +161,7 @@
       </a>
     </nav>
 
+    <script src="./branding.js"></script>
     <script>
       (function () {
         const STORAGE_KEYS = {
@@ -184,6 +191,7 @@
         const createCellEl = document.getElementById("createCustomerCell");
         const createEmailEl = document.getElementById("createCustomerEmail");
         const createSportEl = document.getElementById("createCustomerSportId");
+        const createTagsEl = document.getElementById("createCustomerTags");
         const createNoteEl = document.getElementById("createCustomerNote");
 
         const selectedCustomerIds = new Set();
@@ -222,7 +230,6 @@
         };
 
         const handleCustomerCardClick = (event) => {
-          if (!isMobileLayout()) return;
           const card = event.currentTarget;
           const customerId = card?.getAttribute?.("data-customer-profile-id") || "";
           if (!customerId) return;
@@ -339,9 +346,9 @@
             const sports = readJson(STORAGE_KEYS.sports, []);
             const list = Array.isArray(sports) ? sports : [];
             createSportEl.innerHTML = [
-              `<option value="">No sport selected</option>`,
+              `<option value="">No service type selected</option>`,
               ...list.map((sport) => sport && sport.id
-                ? `<option value="${escapeHtml(sport.id)}">${escapeHtml(sport.name || "Sport")}</option>`
+                ? `<option value="${escapeHtml(sport.id)}">${escapeHtml(sport.name || "Service Type")}</option>`
                 : ""
               ).filter(Boolean)
             ].join("");
@@ -367,6 +374,26 @@
         };
 
         const sanitizePhoneForSms = (value) => String(value || "").replace(/[^\d+.-]/g, "");
+
+        const normalizeTags = (value) => {
+          const raw = Array.isArray(value) ? value : (typeof value === "string" ? value.split(",") : []);
+          const cleaned = raw
+            .map((tag) => String(tag ?? "").trim())
+            .filter(Boolean);
+          const seen = new Set();
+          return cleaned.filter((tag) => {
+            const key = tag.toLowerCase();
+            if (seen.has(key)) return false;
+            seen.add(key);
+            return true;
+          });
+        };
+
+        const parseTagsInput = (value) => normalizeTags(
+          String(value || "")
+            .split(/[,;\n]+/g)
+            .map((tag) => tag.trim())
+        );
 
         const splitNameForSurnameSort = (value) => {
           const name = String(value || "").trim();
@@ -437,7 +464,18 @@
           const sport = sportsById[customer.sportId];
           const sportName = sport?.name ? ` \u00B7 ${sport.name}` : "";
           const displayName = formatNameSurnameFirst(customer.name) || customer.name || "Unnamed";
-          return `${displayName}${sportName}`;
+          const tags = Array.isArray(customer.tags) ? customer.tags.join(" ") : String(customer.tags || "");
+          const customFields = Array.isArray(customer.customFields)
+            ? customer.customFields.map((field) => `${field?.key || ""} ${field?.value || ""}`.trim()).join(" ")
+            : "";
+          const extras = [
+            customer.cell,
+            customer.email,
+            customer.note,
+            tags,
+            customFields
+          ].filter(Boolean).join(" ");
+          return `${displayName}${sportName}${extras ? ` \u00B7 ${extras}` : ""}`;
         };
 
         const renderCustomerCard = (customer, sportsById) => {
@@ -682,6 +720,7 @@
           const cell = String(createCellEl?.value || "").trim();
           const email = String(createEmailEl?.value || "").trim();
           const sportId = String(createSportEl?.value || "").trim();
+          const tags = parseTagsInput(String(createTagsEl?.value || ""));
           const note = String(createNoteEl?.value || "").trim();
 
           if (!surname) {
@@ -697,6 +736,8 @@
             sportId,
             cell,
             email,
+            tags,
+            customFields: [],
             note
           };
 

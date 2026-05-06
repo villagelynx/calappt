@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Currency &amp; Receipts &middot; CalAppt</title>
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="./apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="./apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="CalAppt">
+    <meta name="application-name" content="CalAppt">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="topbar-home-link" href="./index.html" aria-label="Back to Calendar">
+          <img data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
+        </a>
+        <div class="topbar-copy">
+          <p class="eyebrow" data-brand-name="true">CalAppt</p>
+          <h1>Currency &amp; Receipts</h1>
+          <p class="lede">Currency + templates used for statements and messages.</p>
+        </div>
+        <div class="week-toolbar">
+          <a class="ghost-button" href="./index.html">Back to Calendar</a>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="panel">
+          <div class="panel-head calendar-head">
+            <div>
+              <p class="eyebrow">Billing</p>
+              <h2>Currency &amp; Wording</h2>
+            </div>
+          </div>
+
+          <form id="currencyReceiptsForm" class="customer-form">
+            <label class="field">
+              <span>Currency (ISO)</span>
+              <input id="currencyIsoInput" type="text" placeholder="USD" maxlength="3" autocapitalize="characters">
+            </label>
+
+            <div class="custom-fields-block" aria-label="Receipt wording">
+              <div class="custom-fields-head">
+                <strong>Receipt wording</strong>
+              </div>
+
+              <label class="field field-wide">
+                <span>Text confirmation template (optional)</span>
+                <textarea
+                  id="confirmationTemplateInput"
+                  rows="4"
+                  placeholder="Hi {customerName}, confirming your appointment on {dateLabel} at {timeLabel}. Reply if you need to reschedule. - {businessName}"
+                ></textarea>
+              </label>
+
+              <label class="field field-wide">
+                <span>Text payment reminder template (optional)</span>
+                <textarea
+                  id="paymentReminderTemplateInput"
+                  rows="4"
+                  placeholder="Hi {customerName}! Reminder: {whenLabel}. Amount: {amountLabel}. Thanks! - {businessName}"
+                ></textarea>
+              </label>
+
+              <label class="field field-wide">
+                <span>Statement / receipt footer (optional)</span>
+                <textarea
+                  id="receiptFooterInput"
+                  rows="3"
+                  placeholder="Thank you for your business."
+                ></textarea>
+              </label>
+
+              <p class="custom-fields-hint">
+                Tokens: <code>{customerName}</code>, <code>{dateLabel}</code>, <code>{timeLabel}</code>, <code>{whenLabel}</code>, <code>{locationSummary}</code>, <code>{amountLabel}</code>, <code>{businessName}</code>.
+              </p>
+            </div>
+
+            <div class="customer-form-actions">
+              <button id="currencyReceiptsResetBtn" class="ghost-button danger-button" type="button">Reset currency &amp; receipts</button>
+              <div class="customer-form-actions-right">
+                <button class="primary-button" type="submit">Save</button>
+              </div>
+            </div>
+            <p id="currencyReceiptsStatus" class="appointment-empty" aria-live="polite"></p>
+          </form>
+        </section>
+      </main>
+    </div>
+
+    <script src="./branding.js"></script>
+    <script>
+      (function () {
+        const branding = window.CalApptBranding;
+        if (!branding) return;
+
+        const elements = {
+          form: document.getElementById("currencyReceiptsForm"),
+          currency: document.getElementById("currencyIsoInput"),
+          confirmationTemplate: document.getElementById("confirmationTemplateInput"),
+          paymentTemplate: document.getElementById("paymentReminderTemplateInput"),
+          receiptFooter: document.getElementById("receiptFooterInput"),
+          resetBtn: document.getElementById("currencyReceiptsResetBtn"),
+          status: document.getElementById("currencyReceiptsStatus")
+        };
+
+        function setStatus(message) {
+          if (!elements.status) return;
+          elements.status.textContent = message;
+        }
+
+        function loadSettings() {
+          const settings = branding.readSettings();
+          if (elements.currency) elements.currency.value = settings.currency || "USD";
+          if (elements.confirmationTemplate) elements.confirmationTemplate.value = settings.confirmationTemplate || "";
+          if (elements.paymentTemplate) elements.paymentTemplate.value = settings.paymentReminderTemplate || "";
+          if (elements.receiptFooter) elements.receiptFooter.value = settings.receiptFooter || "";
+          setStatus("Saved settings are stored on this device.");
+        }
+
+        function buildNextSettings(extra = {}) {
+          const current = branding.readSettings();
+          return {
+            ...current,
+            currency: (elements.currency?.value || "").trim().toUpperCase(),
+            confirmationTemplate: (elements.confirmationTemplate?.value || "").trim(),
+            paymentReminderTemplate: (elements.paymentTemplate?.value || "").trim(),
+            receiptFooter: (elements.receiptFooter?.value || "").trim(),
+            ...extra
+          };
+        }
+
+        elements.form?.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const result = branding.writeSettings(buildNextSettings());
+          if (!result.ok) return;
+          branding.applyBranding(result.settings);
+          setStatus("Saved.");
+        });
+
+        elements.resetBtn?.addEventListener("click", () => {
+          const shouldReset = window.confirm("Reset currency and receipt wording back to defaults?");
+          if (!shouldReset) return;
+          const next = buildNextSettings({
+            currency: branding.DEFAULTS.currency,
+            confirmationTemplate: "",
+            paymentReminderTemplate: "",
+            receiptFooter: ""
+          });
+          const result = branding.writeSettings(next);
+          if (!result.ok) return;
+          loadSettings();
+          branding.applyBranding(result.settings);
+          setStatus("Reset to defaults.");
+        });
+
+        loadSettings();
+        branding.applyBranding(branding.readSettings());
+      })();
+    </script>
+  </body>
+</html>

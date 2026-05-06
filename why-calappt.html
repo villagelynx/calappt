@@ -18,18 +18,19 @@
     <div class="page-shell">
       <header class="topbar">
         <a class="topbar-home-link" href="./index.html" aria-label="Back to Calendar">
-          <img src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
+          <img data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
         </a>
         <div class="topbar-copy">
           <div class="topbar-headline">
-            <a class="topbar-logo-link" href="./index.html" aria-label="Back to Calendar"><img class="topbar-logo" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="54" height="54" decoding="async"></a>
+            <a class="topbar-logo-link" href="./index.html" aria-label="Back to Calendar"><img class="topbar-logo" data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="54" height="54" decoding="async"></a>
             <h1>Why CalAppt</h1>
           </div>
-          <p class="lede">An appointment book + mini client manager built for busy professionals.</p>
+          <p class="lede">A fast appointment book + mini client manager for any service business.</p>
         </div>
         <div class="week-toolbar">
           <a class="ghost-button" href="./index.html">Back to Calendar</a>
           <a class="ghost-button" href="./how-it-works.html">How it works</a>
+          <a class="ghost-button" href="./setup-guide.html">Setup guide</a>
         </div>
       </header>
 
@@ -44,10 +45,29 @@
           <ul class="appointment-empty">
             <li>Tap a time slot to schedule.</li>
             <li>Drag a customer onto a day/time (desktop) to book in seconds.</li>
-            <li>Create events that aren't customers (meetings, admin blocks, travel time).</li>
+            <li>Create events that aren't customers (meetings, admin blocks).</li>
             <li>Use Day / Week / Month / Agenda to match how you work.</li>
+            <li>Store <strong>Location</strong> (address or link) + <strong>Mode</strong> (On-site vs Remote), with <strong>Travel</strong> + <strong>Buffer</strong> time.</li>
+            <li>Track appointment <strong>Status</strong>: scheduled, confirmed, completed, no-show, canceled, refunded.</li>
             <li>Add your city once and see weather in the week header.</li>
           </ul>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Templates</p>
+              <h2>Tailored onboarding, without lock-in</h2>
+            </div>
+          </div>
+          <ul class="appointment-empty">
+            <li>Pick a business template to preload suggested service types (Trainer, Handyman, Cleaner, Tutor, and more).</li>
+            <li>Change service types anytime - templates are just a quick start.</li>
+            <li>Works well for on-site pros (plumbers, landscapers, cleaners), coaches/trainers, and anyone who books time.</li>
+          </ul>
+          <div class="desktop-customer-actions why-actions">
+            <a class="ghost-button nav-green-button" href="./business-templates.html">Business templates</a>
+          </div>
         </section>
 
         <section class="panel">
@@ -59,7 +79,8 @@
           </div>
           <ul class="appointment-empty">
             <li>Customer list stays in surname order (easy to scan like a real appointment book).</li>
-            <li>Profiles include first name, surname, cell, email, sport, and notes.</li>
+            <li>Profiles include name, cell, email, and notes.</li>
+            <li>Add <strong>Tags</strong> + <strong>Custom Fields</strong> so CalAppt fits your business (gate code, equipment, dog on site, shirt size, etc.).</li>
             <li>Import contacts from a vCard (<code>.vcf</code>) or Google Contacts (<code>.csv</code>).</li>
             <li>Tap a customer to open their profile and history.</li>
           </ul>
@@ -76,7 +97,47 @@
             <li>Send a confirmation text from an appointment (opens your Messages app).</li>
             <li>Text / email from the customer list (opens Messages/Mail).</li>
             <li>You're always in control - nothing is sent automatically without you tapping Send.</li>
+            <li>Customize business name/logo and receipt wording for a more professional feel.</li>
           </ul>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Business</p>
+              <h2>Branding that matches your business</h2>
+            </div>
+          </div>
+          <ul class="appointment-empty">
+            <li>Set business name, logo, and accent color.</li>
+            <li>Choose currency + receipt wording and set a time zone label for statements and exports.</li>
+          </ul>
+          <div class="desktop-customer-actions why-actions">
+            <a class="ghost-button nav-green-button" href="./branding-settings.html">Business profile</a>
+            <a class="ghost-button nav-green-button" href="./currency-receipts.html">Currency &amp; receipts</a>
+            <a class="ghost-button nav-green-button" href="./time-settings.html">Time settings</a>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Teams</p>
+              <h2>Built for small companies too</h2>
+            </div>
+          </div>
+          <ul class="appointment-empty">
+            <li>Choose <strong>Sole proprietor</strong> or <strong>Small company</strong> mode.</li>
+            <li>Add up to <strong>20 employees</strong>, each with a color for quick scanning.</li>
+            <li>Assign each appointment/event to exactly <strong>one employee</strong> (simple and fast).</li>
+            <li><strong>Day view:</strong> see up to 6 employee columns at once (page through your team if needed).</li>
+            <li><strong>Week view:</strong> one row per employee so you can see everyone's week in one place.</li>
+            <li>Track <strong>billable hours</strong> per employee (day + week rollups).</li>
+            <li>Filter <strong>Payments / Receivables / Statements</strong> by employee when you need per-person totals.</li>
+          </ul>
+          <div class="desktop-customer-actions why-actions">
+            <a class="ghost-button nav-green-button" href="./employees.html">Employees</a>
+          </div>
         </section>
 
         <section class="panel">
@@ -89,7 +150,8 @@
           <ul class="appointment-empty">
             <li>Add a billing amount to each appointment.</li>
             <li>Toggle paid/unpaid with a checkmark.</li>
-            <li>See monthly money received, receivables, and monthly total earnings.</li>
+            <li>Receivables are only unpaid sessions whose dates have passed (future sessions show under <strong>Potential</strong>).</li>
+            <li>See monthly money received, receivables, and total earnings.</li>
             <li>Open the Yearly statement for YTD totals.</li>
             <li>Export monthly + year-end statements to Excel (<code>.csv</code>).</li>
           </ul>
@@ -116,5 +178,7 @@
         </section>
       </main>
     </div>
+
+    <script src="./branding.js"></script>
   </body>
 </html>

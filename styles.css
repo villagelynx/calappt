@@ -993,6 +993,12 @@ body.page-receivables .receivables-reminder:hover {
     outline-offset: 2px;
   }
 
+  body.page-home .home-mobile-employee-select .home-mobile-select {
+    font-size: 1.02rem;
+    padding: 6px 36px 6px 10px;
+    max-width: 168px;
+  }
+
   body.page-home .topbar-menu-button {
     width: 44px;
     height: 44px;
@@ -1932,6 +1938,69 @@ body.page-customers .customer-nav-add {
   min-width: 78px;
 }
 
+.custom-fields-block {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.custom-fields-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.custom-fields-list {
+  display: grid;
+  gap: 10px;
+}
+
+.custom-fields-empty,
+.custom-fields-hint {
+  margin: 0;
+  font-size: 0.82rem;
+  color: rgba(238, 248, 238, 0.72);
+}
+
+.custom-field-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.custom-field-remove {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  align-self: end;
+}
+
+.branding-logo-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.branding-logo-preview {
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.06);
+  object-fit: cover;
+}
+
+.branding-logo-controls {
+  display: grid;
+  gap: 8px;
+}
+
 .customer-toolbar {
   display: grid;
   gap: 12px;
@@ -2344,6 +2413,14 @@ body.page-why .why-actions {
   margin-top: 12px;
 }
 
+body.page-setup .workspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+body.page-setup .desktop-customer-actions {
+  margin-top: 12px;
+}
+
 .more-links {
   display: grid;
   gap: 10px;
@@ -2353,6 +2430,115 @@ body.page-why .why-actions {
 .more-links .ghost-button {
   width: 100%;
   justify-content: flex-start;
+}
+
+.template-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.template-create-panel {
+  margin-top: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  display: grid;
+  gap: 12px;
+}
+
+.template-create-head h3 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.template-create-services {
+  display: grid;
+  gap: 10px;
+}
+
+.template-create-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.template-choice {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  padding: 12px 12px;
+  display: grid;
+  gap: 4px;
+}
+
+.template-choice.is-active {
+  background: rgba(143, 212, 255, 0.18);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+
+.template-choice-title {
+  display: block;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.template-choice-note {
+  font-size: 0.82rem;
+  color: rgba(239, 248, 239, 0.72);
+  line-height: 1.3;
+}
+
+.template-footnote {
+  margin: 12px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: rgba(239, 248, 239, 0.72);
+}
+
+.template-description {
+  margin: 6px 0 0;
+}
+
+.template-detail {
+  margin-top: 14px;
+}
+
+.template-services {
+  margin-top: 10px;
+}
+
+.template-service-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.template-service-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.template-service-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex: 0 0 10px;
+}
+
+.template-service-name {
+  font-weight: 800;
 }
 
 body.page-customers .customer-alpha-group {
@@ -2427,6 +2613,10 @@ body.page-customers .customer-alpha-items {
 }
 
 .customer-card[data-customer-action="select"] {
+  cursor: pointer;
+}
+
+body.page-customers .customer-card[data-customer-profile-id] {
   cursor: pointer;
 }
 
@@ -3285,6 +3475,17 @@ body.page-customers .customer-alpha-items {
   gap: 12px;
 }
 
+.payments-filter-row {
+  margin: 12px 0 14px;
+  display: flex;
+  justify-content: center;
+}
+
+.payments-filter-row .field {
+  width: min(360px, 100%);
+  margin: 0;
+}
+
 .payments-kpi {
   padding: 12px;
   border-radius: 18px;
@@ -3515,6 +3716,57 @@ body.page-customers .customer-alpha-items {
   min-width: 0;
 }
 
+.company-day-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(22, 52, 94, 0.09);
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.company-day-toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.company-day-toolbar-label {
+  min-width: 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: var(--soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.company-day-nav {
+  width: 38px;
+  min-height: 38px;
+  padding: 0;
+  border-radius: 12px;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.company-day-nav:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.company-day-add {
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 .schedule-header,
 .schedule-body {
   display: grid;
@@ -3576,6 +3828,69 @@ body.page-customers .customer-alpha-items {
   background: rgba(255, 249, 225, 0.96);
   border-width: 2px;
   border-color: rgba(255, 212, 0, 0.52);
+}
+
+.schedule-employee-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 74px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(73, 220, 177, 0.14);
+  border: 1px solid rgba(22, 52, 94, 0.08);
+  min-width: 0;
+}
+
+.schedule-employee-head.is-placeholder {
+  justify-content: center;
+  background: rgba(143, 212, 255, 0.08);
+  border-style: dashed;
+}
+
+.schedule-employee-placeholder {
+  font-size: 0.76rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.schedule-employee-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex: 0 0 10px;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.45);
+}
+
+.schedule-employee-name {
+  font-family: "Space Grotesk", "Trebuchet MS", sans-serif;
+  font-size: 0.9rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schedule-employee-hours {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  min-height: 18px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(18, 38, 66, 0.72);
+  background: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(22, 52, 94, 0.1);
 }
 
 .schedule-weather {
@@ -4050,11 +4365,56 @@ a.weather-placeholder:hover {
     border-right: 1px solid rgba(22, 52, 94, 0.08);
   }
 
+  body.page-home .company-schedule-board .schedule-employee-head {
+    position: relative;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 10px 8px;
+    border-radius: 0;
+    background: transparent;
+    border: 0;
+    border-left: 1px solid rgba(22, 52, 94, 0.08);
+  }
+
+  body.page-home .company-schedule-board .schedule-employee-head.is-placeholder {
+    background: rgba(143, 212, 255, 0.08);
+    border-left: 1px dashed rgba(22, 52, 94, 0.16);
+    border-right: 1px dashed rgba(22, 52, 94, 0.16);
+  }
+
+  body.page-home .company-schedule-board .schedule-employee-head.is-placeholder .schedule-employee-placeholder {
+    color: rgba(18, 38, 66, 0.52);
+  }
+
+  body.page-home .company-schedule-board .schedule-employee-head:last-child {
+    border-right: 1px solid rgba(22, 52, 94, 0.08);
+  }
+
+  body.page-home .company-schedule-board .schedule-employee-dot {
+    box-shadow: none;
+  }
+
+  body.page-home .company-schedule-board .schedule-employee-hours {
+    padding: 0;
+    min-height: 0;
+    border-radius: 0;
+    background: transparent;
+    border: 0;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--soft);
+  }
+
   body.page-home .schedule-day {
     border-radius: 0;
     background: transparent;
     border: 0;
     border-left: 1px solid rgba(22, 52, 94, 0.08);
+  }
+
+  body.page-home .company-schedule-board .schedule-day.is-placeholder {
+    background: rgba(255, 255, 255, 0.26);
+    border-left: 1px dashed rgba(22, 52, 94, 0.16);
   }
 
   body.page-home .schedule-day:last-child {
@@ -4126,10 +4486,206 @@ a.weather-placeholder:hover {
   background: rgba(143, 212, 255, 0.22);
 }
 
+.time-slot-placeholder {
+  width: 100%;
+  min-height: var(--slot-height);
+  border-top: 1px solid rgba(22, 52, 94, 0.08);
+  background: transparent;
+}
+
+.time-slot-placeholder:first-child {
+  border-top: 0;
+}
+
+.time-slot-placeholder.is-hour {
+  border-top: 2px solid rgba(47, 121, 184, 0.22);
+}
+
+.schedule-day.is-placeholder {
+  background: rgba(255, 255, 255, 0.28);
+}
+
 .appointment-layer {
   position: absolute;
   inset: 0;
   pointer-events: none;
+}
+
+.company-week-board {
+  display: grid;
+  min-width: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid rgba(22, 52, 94, 0.09);
+  background: rgba(255, 255, 255, 0.56);
+}
+
+.company-week-header,
+.company-week-row {
+  display: grid;
+  grid-template-columns: 172px repeat(7, minmax(118px, 1fr));
+}
+
+.company-week-header {
+  background: rgba(143, 212, 255, 0.16);
+  border-bottom: 1px solid rgba(22, 52, 94, 0.08);
+}
+
+.company-week-corner,
+.company-week-day-head,
+.company-week-employee,
+.company-week-cell {
+  padding: 10px 12px;
+  border-right: 1px solid rgba(22, 52, 94, 0.08);
+  min-width: 0;
+}
+
+.company-week-day-head:last-child,
+.company-week-cell:last-child {
+  border-right: 0;
+}
+
+.company-week-row {
+  border-bottom: 1px solid rgba(22, 52, 94, 0.08);
+}
+
+.company-week-row:last-child {
+  border-bottom: 0;
+}
+
+.company-week-corner {
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.company-week-day-name {
+  display: block;
+  font-family: "Space Grotesk", "Trebuchet MS", sans-serif;
+  font-weight: 900;
+  color: var(--text);
+  line-height: 1.05;
+}
+
+.company-week-day-meta {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--soft);
+  margin-top: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.company-week-employee {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.34);
+}
+
+.company-week-employee-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  flex: 0 0 10px;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.5);
+}
+
+.company-week-employee-name {
+  font-weight: 900;
+  color: rgba(18, 38, 66, 0.92);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.company-week-employee-hours {
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: var(--soft);
+  white-space: nowrap;
+}
+
+.company-week-cell {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  border-right: 1px solid rgba(22, 52, 94, 0.08);
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.4);
+  min-height: 84px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  justify-content: flex-start;
+}
+
+.company-week-cell:hover {
+  background: rgba(143, 212, 255, 0.12);
+}
+
+.company-week-cell:focus-visible {
+  outline: 2px solid rgba(47, 121, 184, 0.5);
+  outline-offset: -2px;
+}
+
+.company-week-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(22, 52, 94, 0.08);
+  box-shadow: 0 10px 18px rgba(18, 38, 66, 0.08);
+}
+
+.company-week-item-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex: 0 0 8px;
+}
+
+.company-week-item-time {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: rgba(18, 38, 66, 0.88);
+  white-space: nowrap;
+}
+
+.company-week-item-name {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: rgba(18, 38, 66, 0.92);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.company-week-more {
+  font-size: 0.72rem;
+  font-weight: 900;
+  color: var(--soft);
+  margin-top: 2px;
+}
+
+.company-week-empty {
+  margin: auto;
+  font-size: 1.8rem;
+  font-weight: 900;
+  line-height: 1;
+  color: rgba(18, 38, 66, 0.24);
 }
 
 .timeline-appointment {
@@ -4145,6 +4701,23 @@ a.weather-placeholder:hover {
   overflow: hidden;
   pointer-events: auto;
   cursor: pointer;
+}
+
+.timeline-appointment.is-canceled,
+.timeline-appointment.is-refunded {
+  opacity: 0.5;
+  filter: grayscale(0.15) saturate(0.7);
+}
+
+.timeline-appointment.is-canceled .appointment-title,
+.timeline-appointment.is-canceled .appointment-note,
+.timeline-appointment.is-refunded .appointment-title,
+.timeline-appointment.is-refunded .appointment-note {
+  text-decoration: line-through;
+}
+
+.timeline-appointment.is-no-show {
+  border-style: dashed;
 }
 
 .appointment-title-row {

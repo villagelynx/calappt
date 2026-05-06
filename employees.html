@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employees &middot; CalAppt</title>
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="./apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="./apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="CalAppt">
+    <meta name="application-name" content="CalAppt">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body class="page-employees has-mobile-tabbar">
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="topbar-home-link" href="./index.html" aria-label="Back to Calendar">
+          <img data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="32" height="32" decoding="async">
+        </a>
+        <div class="topbar-copy">
+          <div class="topbar-headline">
+            <a class="topbar-logo-link" href="./index.html" aria-label="Back to Calendar"><img class="topbar-logo" data-brand-logo="true" src="./apple-touch-icon.png" alt="" aria-hidden="true" width="54" height="54" decoding="async"></a>
+            <h1>Employees</h1>
+          </div>
+          <p class="lede">For small companies: assign appointments/events to employees and track billable hours (up to 20).</p>
+        </div>
+        <div class="week-toolbar">
+          <a class="ghost-button" href="./index.html">Back to Calendar</a>
+          <a class="ghost-button" href="./settings.html">Settings</a>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <section class="panel" aria-label="Business mode">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Mode</p>
+              <h2>Business mode</h2>
+            </div>
+          </div>
+
+          <form id="businessModeForm" class="customer-form">
+            <label class="field">
+              <span>Type</span>
+              <select id="businessModeSelect">
+                <option value="solo">Sole proprietor</option>
+                <option value="company">Small company (employees)</option>
+              </select>
+            </label>
+            <p class="appointment-empty">Tip: switching to Small company adds an Employee field to new appointments and changes the Day/Week views.</p>
+          </form>
+        </section>
+
+        <section class="panel" aria-label="Employees manager">
+          <div class="panel-head">
+            <div>
+              <p class="eyebrow">Team</p>
+              <h2>Manage employees</h2>
+            </div>
+            <div id="employeeCountChip" class="panel-chip">0</div>
+          </div>
+
+          <form id="employeeForm" class="customer-form">
+            <input id="employeeId" type="hidden">
+            <label class="field">
+              <span>Name</span>
+              <input id="employeeName" type="text" autocomplete="off" placeholder="Employee name" required>
+            </label>
+            <label class="field">
+              <span>Color</span>
+              <input id="employeeColor" type="color" value="#49dcb1">
+            </label>
+            <div class="customer-form-actions">
+              <button id="employeeSaveBtn" class="primary-button" type="submit">Save</button>
+              <div class="customer-form-actions-right">
+                <button id="employeeCancelBtn" class="ghost-button" type="button">Cancel</button>
+              </div>
+            </div>
+          </form>
+
+          <div id="employeesList" class="template-services" style="margin-top: 16px;"></div>
+          <p id="employeesEmpty" class="appointment-empty" hidden>Add employees to start assigning appointments.</p>
+        </section>
+      </main>
+    </div>
+
+    <nav class="mobile-tabbar" aria-label="Primary">
+      <a class="mobile-tabbar-item" href="./index.html" aria-label="Calendar">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="4" y="5" width="16" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M8 3v4M16 3v4M4 9h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Calendar</span>
+      </a>
+      <a class="mobile-tabbar-item" href="./customers.html" aria-label="Customers">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <path d="M12 12.2a4.4 4.4 0 1 0 0-8.8 4.4 4.4 0 0 0 0 8.8Z" fill="currentColor"></path>
+          <path d="M4 21v-0.5c0-4.2 3.6-7.2 8-7.2s8 3 8 7.2V21" fill="currentColor"></path>
+        </svg>
+        <span>Customers</span>
+      </a>
+      <a class="mobile-tabbar-item" href="./payments.html" aria-label="Payments">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <rect x="3" y="6" width="18" height="12" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+          <path d="M3 10h18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          <path d="M7 15h5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Payments</span>
+      </a>
+      <a class="mobile-tabbar-item" href="./more.html" aria-label="More">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="6" cy="12" r="1.6" fill="currentColor"/>
+          <circle cx="12" cy="12" r="1.6" fill="currentColor"/>
+          <circle cx="18" cy="12" r="1.6" fill="currentColor"/>
+        </svg>
+        <span>More</span>
+      </a>
+    </nav>
+
+    <script src="./branding.js"></script>
+    <script>
+      (function () {
+        try {
+          window.CalApptBranding?.applyBranding?.();
+        } catch {}
+
+        const STORAGE_KEYS = {
+          employees: "coach_appointment_calendar_employees",
+          businessMode: "coach_appointment_calendar_business_mode",
+          selectedEmployeeId: "coach_appointment_calendar_selected_employee_id"
+        };
+
+        const BUSINESS_MODES = {
+          solo: "solo",
+          company: "company"
+        };
+
+        const EMPLOYEE_LIMIT = 20;
+        const DEFAULT_COLORS = ["#49dcb1", "#8fd4ff", "#ffb84d", "#6fb8ff", "#f484c4", "#ffd400", "#9b8cff", "#ff7d7d"];
+
+        const elements = {
+          modeSelect: document.getElementById("businessModeSelect"),
+          employeeForm: document.getElementById("employeeForm"),
+          employeeId: document.getElementById("employeeId"),
+          employeeName: document.getElementById("employeeName"),
+          employeeColor: document.getElementById("employeeColor"),
+          employeeSaveBtn: document.getElementById("employeeSaveBtn"),
+          employeeCancelBtn: document.getElementById("employeeCancelBtn"),
+          list: document.getElementById("employeesList"),
+          empty: document.getElementById("employeesEmpty"),
+          countChip: document.getElementById("employeeCountChip")
+        };
+
+        const safeJsonParse = (value, fallback) => {
+          if (!value) return fallback;
+          try {
+            const parsed = JSON.parse(value);
+            return parsed ?? fallback;
+          } catch {
+            return fallback;
+          }
+        };
+
+        const readBusinessMode = () => {
+          try {
+            const saved = window.localStorage.getItem(STORAGE_KEYS.businessMode);
+            return saved === BUSINESS_MODES.company ? BUSINESS_MODES.company : BUSINESS_MODES.solo;
+          } catch {
+            return BUSINESS_MODES.solo;
+          }
+        };
+
+        const writeBusinessMode = (mode) => {
+          const next = mode === BUSINESS_MODES.company ? BUSINESS_MODES.company : BUSINESS_MODES.solo;
+          try {
+            window.localStorage.setItem(STORAGE_KEYS.businessMode, next);
+          } catch {
+            window.alert("Storage is full or unavailable on this device. Export a backup first, then clear old data.");
+          }
+        };
+
+        const readEmployees = () => {
+          try {
+            const raw = window.localStorage.getItem(STORAGE_KEYS.employees);
+            const parsed = raw === null ? [] : safeJsonParse(raw, []);
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        };
+
+        const writeEmployees = (employees) => {
+          try {
+            window.localStorage.setItem(STORAGE_KEYS.employees, JSON.stringify(employees || []));
+            return true;
+          } catch {
+            window.alert("Storage is full or unavailable on this device. Export a backup first, then clear old data.");
+            return false;
+          }
+        };
+
+        const getDefaultColor = (index) => DEFAULT_COLORS[index % DEFAULT_COLORS.length] || "#49dcb1";
+
+        const normalizeEmployee = (employee, index) => {
+          const id = typeof employee?.id === "string" ? employee.id.trim() : "";
+          const name = typeof employee?.name === "string" ? employee.name.trim() : "";
+          if (!id && !name) return null;
+          const color = typeof employee?.color === "string" && employee.color.trim() ? employee.color.trim() : getDefaultColor(index);
+          const isActive = employee?.isActive === false ? false : true;
+          return { id: id || `emp_${Date.now()}_${Math.random().toString(16).slice(2)}`, name: name || `Employee ${index + 1}`, color, isActive };
+        };
+
+        let employees = readEmployees().map(normalizeEmployee).filter(Boolean).slice(0, EMPLOYEE_LIMIT);
+
+        const clearEmployeeForm = () => {
+          if (elements.employeeId) elements.employeeId.value = "";
+          if (elements.employeeName) elements.employeeName.value = "";
+          if (elements.employeeColor) elements.employeeColor.value = getDefaultColor(employees.length);
+          elements.employeeName?.focus?.();
+        };
+
+        const startEditEmployee = (id) => {
+          const employee = employees.find((e) => e.id === id);
+          if (!employee) return;
+          if (elements.employeeId) elements.employeeId.value = employee.id;
+          if (elements.employeeName) elements.employeeName.value = employee.name;
+          if (elements.employeeColor) elements.employeeColor.value = employee.color || "#49dcb1";
+          elements.employeeName?.focus?.();
+        };
+
+        const toggleEmployeeActive = (id) => {
+          employees = employees.map((e) => e.id === id ? { ...e, isActive: !e.isActive } : e);
+          if (!writeEmployees(employees)) return;
+          try {
+            const selected = window.localStorage.getItem(STORAGE_KEYS.selectedEmployeeId) || "";
+            const isSelected = selected && selected === id;
+            const selectedEmployee = employees.find((e) => e.id === selected);
+            if (isSelected && selectedEmployee && selectedEmployee.isActive === false) {
+              const next = employees.find((e) => e.isActive) || employees[0] || null;
+              if (next?.id) window.localStorage.setItem(STORAGE_KEYS.selectedEmployeeId, next.id);
+            }
+          } catch {}
+          render();
+        };
+
+        const render = () => {
+          const activeCount = employees.filter((e) => e.isActive).length;
+          if (elements.countChip) elements.countChip.textContent = `${employees.length}/${EMPLOYEE_LIMIT}`;
+          if (!employees.length) {
+            if (elements.list) elements.list.innerHTML = "";
+            if (elements.empty) elements.empty.hidden = false;
+            return;
+          }
+
+          if (elements.empty) elements.empty.hidden = true;
+          const rows = employees.map((employee) => {
+            const badge = employee.isActive ? `<span class="panel-chip" style="margin-left:auto;">Active</span>` : `<span class="panel-chip" style="margin-left:auto;opacity:0.7;">Archived</span>`;
+            return `
+              <div class="template-service-row" role="listitem" data-employee-id="${escapeHtml(employee.id)}">
+                <span class="template-service-dot" style="background:${escapeHtml(employee.color || "#49dcb1")}"></span>
+                <span class="template-service-name">${escapeHtml(employee.name)}</span>
+                ${badge}
+                <button class="ghost-button" type="button" data-employee-action="edit" style="min-height:34px;padding:0 10px;margin-left:10px;">Edit</button>
+                <button class="ghost-button" type="button" data-employee-action="toggle" style="min-height:34px;padding:0 10px;margin-left:6px;">${employee.isActive ? "Archive" : "Unarchive"}</button>
+              </div>
+            `;
+          });
+          if (elements.list) elements.list.innerHTML = `<div class="template-service-list" role="list">${rows.join("")}</div>`;
+
+          Array.from(elements.list?.querySelectorAll?.("[data-employee-action='edit']") || []).forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const row = btn.closest("[data-employee-id]");
+              const id = row?.getAttribute("data-employee-id") || "";
+              startEditEmployee(id);
+            });
+          });
+          Array.from(elements.list?.querySelectorAll?.("[data-employee-action='toggle']") || []).forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const row = btn.closest("[data-employee-id]");
+              const id = row?.getAttribute("data-employee-id") || "";
+              toggleEmployeeActive(id);
+            });
+          });
+
+          if (elements.employeeSaveBtn) {
+            const canAdd = employees.length < EMPLOYEE_LIMIT;
+            elements.employeeSaveBtn.disabled = !canAdd && !valueOf(elements.employeeId);
+          }
+        };
+
+        function escapeHtml(value) {
+          return String(value ?? "")
+            .replaceAll("&", "&amp;")
+            .replaceAll("<", "&lt;")
+            .replaceAll(">", "&gt;")
+            .replaceAll('"', "&quot;")
+            .replaceAll("'", "&#39;");
+        }
+
+        function valueOf(input) {
+          return input?.value?.trim?.() || "";
+        }
+
+        elements.modeSelect?.addEventListener("change", () => {
+          writeBusinessMode(elements.modeSelect.value);
+        });
+
+        if (elements.modeSelect) {
+          elements.modeSelect.value = readBusinessMode();
+        }
+
+        elements.employeeForm?.addEventListener("submit", (event) => {
+          event.preventDefault();
+          const id = valueOf(elements.employeeId);
+          const name = valueOf(elements.employeeName);
+          const color = String(elements.employeeColor?.value || "").trim() || "#49dcb1";
+
+          if (!name) {
+            window.alert("Please enter an employee name.");
+            elements.employeeName?.focus?.();
+            return;
+          }
+
+          if (!id && employees.length >= EMPLOYEE_LIMIT) {
+            window.alert(`Employee limit reached (${EMPLOYEE_LIMIT}). Archive an employee before adding more.`);
+            return;
+          }
+
+          if (id) {
+            employees = employees.map((employee, index) => employee.id === id
+              ? normalizeEmployee({ ...employee, name, color }, index)
+              : normalizeEmployee(employee, index)
+            ).filter(Boolean).slice(0, EMPLOYEE_LIMIT);
+          } else {
+            const next = normalizeEmployee({ id: `emp_${Date.now()}_${Math.random().toString(16).slice(2)}`, name, color, isActive: true }, employees.length);
+            if (next) employees = [...employees, next].slice(0, EMPLOYEE_LIMIT);
+          }
+
+          if (!writeEmployees(employees)) return;
+          clearEmployeeForm();
+          render();
+        });
+
+        elements.employeeCancelBtn?.addEventListener("click", () => {
+          clearEmployeeForm();
+        });
+
+        clearEmployeeForm();
+        render();
+      })();
+    </script>
+  </body>
+</html>
