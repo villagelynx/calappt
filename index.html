@@ -130,10 +130,18 @@
                 </button>
               </div>
 
-              <a class="home-weather" href="./weather-settings.html" aria-label="Weather settings">
-                <span id="desktopCityLabel" class="home-city-label"></span>
-                <span id="desktopWeatherBadge" class="home-weather-badge" hidden></span>
-              </a>
+              <div class="home-topline-right" aria-label="Current setup and weather">
+                <div id="desktopSetupSummary" class="home-setup-summary" aria-label="Current setup">
+                  <a class="home-setup-chip" href="./business-templates.html" aria-label="Change business template">
+                    <span class="home-setup-key">Template:</span>
+                    <span id="desktopSetupTemplate" class="home-setup-value">Not set</span>
+                  </a>
+                </div>
+                <a class="home-weather" href="./weather-settings.html" aria-label="Weather settings">
+                  <span id="desktopCityLabel" class="home-city-label"></span>
+                  <span id="desktopWeatherBadge" class="home-weather-badge" hidden></span>
+                </a>
+              </div>
             </div>
 
             <div class="home-mobile-topline home-mobile-only" aria-label="Calendar toolbar">
@@ -155,9 +163,6 @@
                     <option value="month">Month</option>
                     <option value="agenda">Agenda</option>
                   </select>
-                </label>
-                <label id="mobileEmployeeSelectLabel" class="home-mobile-view-select home-mobile-employee-select" aria-label="Employee" hidden>
-                  <select id="mobileEmployeeSelect" class="home-mobile-select"></select>
                 </label>
                 <button id="addBtn" class="ghost-icon-button topbar-add-button" type="button" aria-label="Add">+</button>
                 <button id="menuBtn" class="ghost-icon-button topbar-menu-button" type="button" aria-label="Menu">&#9776;</button>
@@ -380,11 +385,6 @@
           </label>
         </div>
 
-        <label id="appointmentEmployeeField" class="field field-wide">
-          <span>Employee</span>
-          <select id="appointmentEmployeeId"></select>
-        </label>
-
         <div class="drawer-grid">
           <label class="field">
             <span>Start Time</span>
@@ -471,6 +471,7 @@
 
         <div id="appointmentContactActions" class="drawer-contact-actions" hidden>
           <a id="appointmentTextBtn" class="secondary-button" href="#" rel="noopener noreferrer">Text confirmation</a>
+          <a id="appointmentTextClientBtn" class="secondary-button" href="#" rel="noopener noreferrer">Text client</a>
           <a id="appointmentPaymentReminderBtn" class="secondary-button" href="#" rel="noopener noreferrer">Text payment reminder</a>
           <a id="appointmentEmailBtn" class="secondary-button" href="#" rel="noopener noreferrer">Email confirmation</a>
         </div>

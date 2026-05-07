@@ -77,10 +77,6 @@
                 <option value="amount_asc">Lowest amount</option>
               </select>
             </label>
-            <label id="receivablesEmployeeFilterField" class="field" hidden>
-              <span>Employee</span>
-              <select id="receivablesEmployeeFilter"></select>
-            </label>
           </div>
         </section>
 
@@ -138,15 +134,7 @@
       (() => {
         const STORAGE_KEYS = {
           customers: "coach_appointment_calendar_customers",
-          appointments: "coach_appointment_calendar_appointments",
-          employees: "coach_appointment_calendar_employees",
-          businessMode: "coach_appointment_calendar_business_mode",
-          employeeFilter: "coach_appointment_calendar_reports_employee_filter"
-        };
-
-        const BUSINESS_MODES = {
-          solo: "solo",
-          company: "company"
+          appointments: "coach_appointment_calendar_appointments"
         };
 
         const elements = {
@@ -158,9 +146,7 @@
           empty: document.getElementById("receivablesEmpty"),
           countChip: document.getElementById("receivablesCountChip"),
           search: document.getElementById("receivablesSearch"),
-          sort: document.getElementById("receivablesSort"),
-          employeeFilterField: document.getElementById("receivablesEmployeeFilterField"),
-          employeeFilter: document.getElementById("receivablesEmployeeFilter")
+          sort: document.getElementById("receivablesSort")
         };
 
         const safeJsonParse = (value, fallback) => {
@@ -199,50 +185,6 @@
             window.alert("Storage is full or unavailable on this device. Export a backup first, then clear old data.");
             return false;
           }
-        };
-
-        const normalizeEmployeeId = (value) => String(value || "").trim();
-
-        const normalizeEmployee = (employee, index) => {
-          const id = normalizeEmployeeId(employee?.id);
-          const name = String(employee?.name || "").trim();
-          if (!id && !name) return null;
-          const color = String(employee?.color || "").trim() || "#49dcb1";
-          const isActive = employee?.isActive === false ? false : true;
-          return { id: id || `emp_${Date.now()}_${index}`, name: name || `Employee ${index + 1}`, color, isActive };
-        };
-
-        const readEmployees = () => {
-          try {
-            const parsed = safeJsonParse(window.localStorage.getItem(STORAGE_KEYS.employees), []);
-            const list = Array.isArray(parsed) ? parsed.map(normalizeEmployee).filter(Boolean) : [];
-            return list;
-          } catch {
-            return [];
-          }
-        };
-
-        const readBusinessMode = () => {
-          try {
-            const saved = window.localStorage.getItem(STORAGE_KEYS.businessMode);
-            return saved === BUSINESS_MODES.company ? BUSINESS_MODES.company : BUSINESS_MODES.solo;
-          } catch {
-            return BUSINESS_MODES.solo;
-          }
-        };
-
-        const readEmployeeFilterId = () => {
-          try {
-            return normalizeEmployeeId(window.localStorage.getItem(STORAGE_KEYS.employeeFilter));
-          } catch {
-            return "";
-          }
-        };
-
-        const writeEmployeeFilterId = (employeeId) => {
-          try {
-            window.localStorage.setItem(STORAGE_KEYS.employeeFilter, normalizeEmployeeId(employeeId));
-          } catch {}
         };
 
         function escapeHtml(value) {
@@ -645,30 +587,6 @@
         function render() {
           const customers = readCustomers();
           const appointments = readAppointments();
-          const businessMode = readBusinessMode();
-          const employees = readEmployees().filter((employee) => employee?.isActive);
-          const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
-          let employeeFilterId = readEmployeeFilterId();
-          if (employeeFilterId && !employeeById.has(employeeFilterId)) {
-            employeeFilterId = "";
-            writeEmployeeFilterId("");
-          }
-
-          const shouldShowEmployeeFilter = businessMode === BUSINESS_MODES.company
-            && Boolean(elements.employeeFilterField && elements.employeeFilter)
-            && employees.length > 0;
-
-          if (elements.employeeFilterField) {
-            elements.employeeFilterField.hidden = !shouldShowEmployeeFilter;
-          }
-
-          if (shouldShowEmployeeFilter && elements.employeeFilter) {
-            elements.employeeFilter.innerHTML = [
-              `<option value="">All employees</option>`,
-              ...employees.map((employee) => `<option value="${escapeHtml(employee.id)}">${escapeHtml(employee.name || "Employee")}</option>`)
-            ].join("");
-            elements.employeeFilter.value = employeeFilterId;
-          }
 
           const customerById = new Map(customers.map((customer) => [customer?.id, customer]));
           const billingData = getBillingData();
@@ -681,14 +599,9 @@
           const searchTerm = (elements.search?.value || "").trim();
 
           const now = new Date();
-          const matchesEmployeeFilter = (appointment) => {
-            if (!employeeFilterId) return true;
-            return normalizeEmployeeId(appointment?.employeeId) === employeeFilterId;
-          };
           const unpaidAppointments = appointments
             .filter((appointment) => appointment?.entryType === "customer")
             .filter(isAppointmentBillableByStatus)
-            .filter(matchesEmployeeFilter)
             .map((appointment) => {
               const doc = getDocForAppointment(appointment);
               const total = billing && doc
@@ -749,8 +662,6 @@
             const day = parseDateKey(appointment.dateKey);
             const dayLabel = day ? `${formatWeekday(day)}, ${formatMonthDay(day)}` : String(appointment.dateKey || "");
             const timeLabel = `${formatMinutes(appointment.startMinutes)} - ${formatMinutes(appointment.endMinutes)}`;
-            const employee = businessMode === BUSINESS_MODES.company ? employeeById.get(normalizeEmployeeId(appointment.employeeId)) : null;
-            const employeeLabel = employee ? employee.name : (businessMode === BUSINESS_MODES.company ? "Unassigned" : "");
             const locationSummary = buildLocationSummary(appointment?.court, appointment?.locationAddress);
             const status = normalizeAppointmentStatus(appointment?.status);
             const statusLabel = status !== "scheduled" ? getAppointmentStatusLabel(status) : "";
@@ -774,8 +685,8 @@
                 `
               : "";
 
-            const itemLabel = `${dayLabel} ${timeLabel} ${name}${employeeLabel ? ` (${employeeLabel})` : ""}`;
-            const metaParts = [dayLabel, timeLabel, employeeLabel, statusLabel, locationSummary].filter(Boolean);
+            const itemLabel = `${dayLabel} ${timeLabel} ${name}`;
+            const metaParts = [dayLabel, timeLabel, statusLabel, locationSummary].filter(Boolean);
 
             return `
               <article class="payments-item" data-appointment-id="${escapeHtml(appointment.id)}" aria-label="${escapeHtml(itemLabel)}">
@@ -834,11 +745,6 @@
         const handleFilterChange = () => render();
         elements.search?.addEventListener("input", handleFilterChange);
         elements.sort?.addEventListener("change", handleFilterChange);
-        elements.employeeFilter?.addEventListener("change", (event) => {
-          const target = event.target;
-          writeEmployeeFilterId(target?.value || "");
-          render();
-        });
 
         render();
       })();

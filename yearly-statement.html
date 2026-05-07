@@ -48,13 +48,6 @@
             <button id="yearNextBtn" class="month-nav-button" type="button" aria-label="Next year">&gt;</button>
           </div>
 
-          <div id="yearEmployeeFilterRow" class="payments-filter-row" hidden>
-            <label class="field">
-              <span>Employee</span>
-              <select id="yearEmployeeFilter"></select>
-            </label>
-          </div>
-
           <div class="payments-summary" role="list" aria-label="Year totals">
             <div class="payments-kpi" role="listitem">
               <span>Money Received</span>
@@ -90,23 +83,13 @@
     <script>
       (() => {
         const STORAGE_KEYS = {
-          appointments: "coach_appointment_calendar_appointments",
-          employees: "coach_appointment_calendar_employees",
-          businessMode: "coach_appointment_calendar_business_mode",
-          employeeFilter: "coach_appointment_calendar_reports_employee_filter"
-        };
-
-        const BUSINESS_MODES = {
-          solo: "solo",
-          company: "company"
+          appointments: "coach_appointment_calendar_appointments"
         };
 
         const elements = {
           prevBtn: document.getElementById("yearPrevBtn"),
           nextBtn: document.getElementById("yearNextBtn"),
           yearLabel: document.getElementById("yearLabel"),
-          employeeFilterRow: document.getElementById("yearEmployeeFilterRow"),
-          employeeFilter: document.getElementById("yearEmployeeFilter"),
           received: document.getElementById("yearReceived"),
           receivables: document.getElementById("yearReceivables"),
           billed: document.getElementById("yearBilled"),
@@ -136,51 +119,6 @@
           } catch {
             return [];
           }
-        }
-
-        function normalizeEmployeeId(value) {
-          return String(value || "").trim();
-        }
-
-        function readEmployees() {
-          try {
-            const raw = localStorage.getItem(STORAGE_KEYS.employees);
-            if (!raw) return [];
-            const parsed = JSON.parse(raw);
-            const list = Array.isArray(parsed) ? parsed : [];
-            return list
-              .map((employee) => ({
-                id: normalizeEmployeeId(employee?.id),
-                name: String(employee?.name || "").trim(),
-                isActive: employee?.isActive === false ? false : true
-              }))
-              .filter((employee) => employee.id);
-          } catch {
-            return [];
-          }
-        }
-
-        function readBusinessMode() {
-          try {
-            const saved = localStorage.getItem(STORAGE_KEYS.businessMode);
-            return saved === BUSINESS_MODES.company ? BUSINESS_MODES.company : BUSINESS_MODES.solo;
-          } catch {
-            return BUSINESS_MODES.solo;
-          }
-        }
-
-        function readEmployeeFilterId() {
-          try {
-            return normalizeEmployeeId(localStorage.getItem(STORAGE_KEYS.employeeFilter));
-          } catch {
-            return "";
-          }
-        }
-
-        function writeEmployeeFilterId(employeeId) {
-          try {
-            localStorage.setItem(STORAGE_KEYS.employeeFilter, normalizeEmployeeId(employeeId));
-          } catch {}
         }
 
         function escapeHtml(value) {
@@ -258,31 +196,6 @@
         function render() {
           if (elements.yearLabel) elements.yearLabel.textContent = `${visibleYear}`;
 
-          const businessMode = readBusinessMode();
-          const employees = readEmployees().filter((employee) => employee.isActive);
-          const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
-          let employeeFilterId = readEmployeeFilterId();
-          if (employeeFilterId && !employeeById.has(employeeFilterId)) {
-            employeeFilterId = "";
-            writeEmployeeFilterId("");
-          }
-
-          const shouldShowEmployeeFilter = businessMode === BUSINESS_MODES.company
-            && Boolean(elements.employeeFilterRow && elements.employeeFilter)
-            && employees.length > 0;
-
-          if (elements.employeeFilterRow) {
-            elements.employeeFilterRow.hidden = !shouldShowEmployeeFilter;
-          }
-
-          if (shouldShowEmployeeFilter && elements.employeeFilter) {
-            elements.employeeFilter.innerHTML = [
-              `<option value="">All employees</option>`,
-              ...employees.map((employee) => `<option value="${escapeHtml(employee.id)}">${escapeHtml(employee.name || "Employee")}</option>`)
-            ].join("");
-            elements.employeeFilter.value = employeeFilterId;
-          }
-
           const startKey = `${visibleYear}-01-01`;
           const endKey = `${visibleYear}-12-31`;
 
@@ -319,15 +232,9 @@
             return (linkedId ? docsById.get(linkedId) : null) || docsBySource.get(`appointment:${appointment.id}`) || null;
           };
 
-          const matchesEmployeeFilter = (appointment) => {
-            if (!employeeFilterId) return true;
-            return normalizeEmployeeId(appointment?.employeeId) === employeeFilterId;
-          };
-
           const totals = readAppointments()
             .filter((appointment) => appointment?.entryType === "customer")
             .filter(isAppointmentBillableByStatus)
-            .filter(matchesEmployeeFilter)
             .filter((appointment) => appointment?.dateKey >= startKey && appointment?.dateKey <= endKey)
             .reduce((acc, appointment) => {
               const doc = getDocumentForAppointment(appointment);
@@ -436,13 +343,6 @@
 
         elements.prevBtn?.addEventListener("click", () => updateYear(-1));
         elements.nextBtn?.addEventListener("click", () => updateYear(1));
-
-        elements.employeeFilter?.addEventListener("change", (event) => {
-          const target = event.target;
-          const nextId = target?.value || "";
-          writeEmployeeFilterId(nextId);
-          render();
-        });
 
         const now = new Date();
         const fallbackStart = new Date(visibleYear, 0, 1);

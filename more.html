@@ -43,10 +43,17 @@
 
           <div class="more-links">
             <a class="ghost-button" href="./why-calappt.html">Why CalAppt?</a>
+
+            <div id="moreSetupSummary" class="more-setup-summary" aria-label="Current setup">
+              <a class="more-setup-row" href="./business-templates.html" aria-label="Change business template">
+                <span class="more-setup-key">Template</span>
+                <span id="moreSetupTemplate" class="more-setup-value">Not set</span>
+              </a>
+            </div>
+
             <a class="ghost-button" href="./how-it-works.html">How it works</a>
             <a class="ghost-button" href="./setup-guide.html">Setup guide</a>
             <a class="ghost-button" href="./settings.html">Settings</a>
-            <a class="ghost-button" href="./employees.html">Employees</a>
             <a class="ghost-button" href="./branding-settings.html">Business profile</a>
             <a class="ghost-button" href="./currency-receipts.html">Currency &amp; receipts</a>
             <a class="ghost-button" href="./time-settings.html">Time settings</a>
@@ -100,5 +107,48 @@
     </nav>
 
     <script src="./branding.js"></script>
+    <script>
+      (function () {
+        const TEMPLATE_KEY = "coach_appointment_calendar_business_template";
+        const CUSTOM_TEMPLATES_KEY = "coach_appointment_calendar_custom_business_templates";
+        const templateEl = document.getElementById("moreSetupTemplate");
+        if (!templateEl) return;
+
+        const readSelectedTemplateId = () => {
+          try { return window.localStorage.getItem(TEMPLATE_KEY) || ""; } catch { return ""; }
+        };
+
+        const readCustomTemplates = () => {
+          try {
+            const raw = window.localStorage.getItem(CUSTOM_TEMPLATES_KEY) || "[]";
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        };
+
+        const formatTemplateFallbackLabel = (templateId) => String(templateId || "")
+          .trim()
+          .replaceAll("-", " ")
+          .replaceAll("_", " ")
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((word) => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`)
+          .join(" ");
+
+        const resolveTemplateLabel = (templateId) => {
+          const id = String(templateId || "").trim();
+          if (!id) return "Not set";
+          const custom = readCustomTemplates().find((entry) => entry && entry.id === id && entry.label);
+          if (custom?.label) return String(custom.label);
+          const fallback = formatTemplateFallbackLabel(id);
+          return fallback || "Not set";
+        };
+
+        const selectedId = readSelectedTemplateId();
+        templateEl.textContent = resolveTemplateLabel(selectedId);
+      })();
+    </script>
   </body>
 </html>

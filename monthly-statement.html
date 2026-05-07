@@ -48,13 +48,6 @@
             <button id="statementNextMonthBtn" class="month-nav-button" type="button" aria-label="Next month">&gt;</button>
           </div>
 
-          <div id="statementEmployeeFilterRow" class="payments-filter-row" hidden>
-            <label class="field">
-              <span>Employee</span>
-              <select id="statementEmployeeFilter"></select>
-            </label>
-          </div>
-
           <div class="payments-summary" role="list" aria-label="Statement totals">
             <div class="payments-kpi" role="listitem">
               <span>Money Received</span>
@@ -94,23 +87,13 @@
       (() => {
         const STORAGE_KEYS = {
           customers: "coach_appointment_calendar_customers",
-          appointments: "coach_appointment_calendar_appointments",
-          employees: "coach_appointment_calendar_employees",
-          businessMode: "coach_appointment_calendar_business_mode",
-          employeeFilter: "coach_appointment_calendar_reports_employee_filter"
-        };
-
-        const BUSINESS_MODES = {
-          solo: "solo",
-          company: "company"
+          appointments: "coach_appointment_calendar_appointments"
         };
 
         const elements = {
           prevBtn: document.getElementById("statementPrevMonthBtn"),
           nextBtn: document.getElementById("statementNextMonthBtn"),
           monthLabel: document.getElementById("statementMonthLabel"),
-          employeeFilterRow: document.getElementById("statementEmployeeFilterRow"),
-          employeeFilter: document.getElementById("statementEmployeeFilter"),
           received: document.getElementById("statementReceived"),
           receivables: document.getElementById("statementReceivables"),
           billed: document.getElementById("statementBilled"),
@@ -147,47 +130,6 @@
           } catch {
             return [];
           }
-        };
-
-        const normalizeEmployeeId = (value) => String(value || "").trim();
-
-        const readEmployees = () => {
-          try {
-            const parsed = safeJsonParse(localStorage.getItem(STORAGE_KEYS.employees), []);
-            const list = Array.isArray(parsed) ? parsed : [];
-            return list
-              .map((employee) => ({
-                id: normalizeEmployeeId(employee?.id),
-                name: String(employee?.name || "").trim(),
-                isActive: employee?.isActive === false ? false : true
-              }))
-              .filter((employee) => employee.id);
-          } catch {
-            return [];
-          }
-        };
-
-        const readBusinessMode = () => {
-          try {
-            const saved = localStorage.getItem(STORAGE_KEYS.businessMode);
-            return saved === BUSINESS_MODES.company ? BUSINESS_MODES.company : BUSINESS_MODES.solo;
-          } catch {
-            return BUSINESS_MODES.solo;
-          }
-        };
-
-        const readEmployeeFilterId = () => {
-          try {
-            return normalizeEmployeeId(localStorage.getItem(STORAGE_KEYS.employeeFilter));
-          } catch {
-            return "";
-          }
-        };
-
-        const writeEmployeeFilterId = (employeeId) => {
-          try {
-            localStorage.setItem(STORAGE_KEYS.employeeFilter, normalizeEmployeeId(employeeId));
-          } catch {}
         };
 
         function escapeHtml(value) {
@@ -378,30 +320,6 @@
           const customers = readCustomers();
           const customerById = new Map(customers.map((customer) => [customer?.id, customer]));
           const appointments = readAppointments();
-          const businessMode = readBusinessMode();
-          const employees = readEmployees().filter((employee) => employee.isActive);
-          const employeeById = new Map(employees.map((employee) => [employee.id, employee]));
-          let employeeFilterId = readEmployeeFilterId();
-          if (employeeFilterId && !employeeById.has(employeeFilterId)) {
-            employeeFilterId = "";
-            writeEmployeeFilterId("");
-          }
-
-          const shouldShowEmployeeFilter = businessMode === BUSINESS_MODES.company
-            && Boolean(elements.employeeFilterRow && elements.employeeFilter)
-            && employees.length > 0;
-
-          if (elements.employeeFilterRow) {
-            elements.employeeFilterRow.hidden = !shouldShowEmployeeFilter;
-          }
-
-          if (shouldShowEmployeeFilter && elements.employeeFilter) {
-            elements.employeeFilter.innerHTML = [
-              `<option value="">All employees</option>`,
-              ...employees.map((employee) => `<option value="${escapeHtml(employee.id)}">${escapeHtml(employee.name || "Employee")}</option>`)
-            ].join("");
-            elements.employeeFilter.value = employeeFilterId;
-          }
 
           let billing = null;
           let documents = [];
@@ -433,15 +351,9 @@
           if (elements.monthLabel) elements.monthLabel.textContent = formatMonthYear(visibleMonthStart);
           if (elements.detailsTitle) elements.detailsTitle.textContent = `Sessions - ${formatMonthYear(visibleMonthStart)}`;
 
-          const matchesEmployeeFilter = (appointment) => {
-            if (!employeeFilterId) return true;
-            return normalizeEmployeeId(appointment?.employeeId) === employeeFilterId;
-          };
-
           const monthAppointments = appointments
             .filter((appointment) => appointment?.entryType === "customer")
             .filter(isAppointmentBillableByStatus)
-            .filter(matchesEmployeeFilter)
             .filter((appointment) => appointment?.dateKey >= startKey && appointment?.dateKey <= endKey)
             .slice()
             .sort((a, b) => {
@@ -583,13 +495,6 @@
         });
         elements.nextBtn?.addEventListener("click", () => {
           visibleMonthStart = shiftMonth(visibleMonthStart, 1);
-          render();
-        });
-
-        elements.employeeFilter?.addEventListener("change", (event) => {
-          const target = event.target;
-          const nextId = target?.value || "";
-          writeEmployeeFilterId(nextId);
           render();
         });
 

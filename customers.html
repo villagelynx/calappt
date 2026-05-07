@@ -20,7 +20,7 @@
         <div class="topbar-copy">
           <div class="customers-mobile-nav">
             <a class="customer-nav-back" href="./index.html" aria-label="Back to Calendar">&#x2039;</a>
-            <h1>Customers</h1>
+            <h1 id="customersPageTitle">Customers</h1>
             <button id="mobileAddCustomerBtn" class="ghost-icon-button customer-nav-add" type="button" aria-label="Add new customer">+</button>
           </div>
           <p class="lede">This list is saved in your browser on this device.</p>
@@ -37,16 +37,11 @@
         <section class="panel customer-panel">
           <div class="panel-head">
             <div>
-              <p class="eyebrow">Customer List</p>
               <h2>All Customers</h2>
             </div>
-            <div id="customerCountChip" class="panel-chip">0</div>
           </div>
 
           <div class="customer-toolbar">
-            <div class="customer-toolbar-toprow">
-              <button id="addCustomerBtn" class="ghost-icon-button add-customer-icon-button" type="button" aria-label="Add new customer">+</button>
-            </div>
             <label class="field search-field is-green">
               <span>Search</span>
               <input id="customerSearch" type="search" placeholder="Search">
@@ -56,7 +51,11 @@
                 <input id="customerSelectAll" type="checkbox">
                 <span>Select all</span>
               </label>
-              <button id="deleteSelectedCustomersBtn" class="ghost-button danger-button" type="button" disabled>Delete</button>
+              <div class="customer-bulk-actions">
+                <div id="customerCountChip" class="panel-chip customer-count-chip" aria-label="Customer count">0</div>
+                <button id="addCustomerBtn" class="ghost-icon-button add-customer-icon-button" type="button" aria-label="Add new customer">+</button>
+                <button id="deleteSelectedCustomersBtn" class="ghost-button danger-button" type="button" disabled>Delete</button>
+              </div>
             </div>
           </div>
 
@@ -175,6 +174,7 @@
 
         const listEl = document.getElementById("customerList");
         const countEl = document.getElementById("customerCountChip");
+        const titleEl = document.getElementById("customersPageTitle");
         const alphaIndexEl = document.getElementById("customerAlphaIndex");
         const searchEl = document.getElementById("customerSearch");
         const selectAllEl = document.getElementById("customerSelectAll");
@@ -652,6 +652,10 @@
           const customers = readCustomers();
           const query = (searchEl?.value || "").trim().toLowerCase();
 
+          if (titleEl) {
+            titleEl.textContent = `Customers (${customers.length})`;
+          }
+
           const filtered = query
             ? customers.filter((customer) => formatCustomerLine(customer, sportsById).toLowerCase().includes(query))
             : customers.slice();
@@ -659,7 +663,9 @@
           filtered.sort(compareCustomersBySurname);
 
           lastFilteredCustomers = filtered.slice();
-          countEl.textContent = String(filtered.length);
+          countEl.textContent = filtered.length === customers.length
+            ? String(customers.length)
+            : `${filtered.length}/${customers.length}`;
 
           if (!filtered.length) {
             listEl.innerHTML = `<div class="appointment-empty">No customers found.</div>`;

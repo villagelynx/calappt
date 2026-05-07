@@ -4,18 +4,17 @@
     sports: "coach_appointment_calendar_sports",
     tasks: "coach_appointment_calendar_tasks",
     appointments: "coach_appointment_calendar_appointments",
-    employees: "coach_appointment_calendar_employees",
-    businessMode: "coach_appointment_calendar_business_mode",
-    selectedEmployeeId: "coach_appointment_calendar_selected_employee_id",
     weatherCity: "coach_appointment_calendar_weather_city",
     userEmail: "coach_appointment_calendar_user_email",
     autoBackups: "coach_appointment_calendar_auto_backups",
     autoBackupEnabled: "coach_appointment_calendar_auto_backup_enabled",
+    scheduledAutosaveState: "coach_appointment_calendar_scheduled_autosave_state",
     leftMode: "coach_appointment_calendar_left_mode",
     selectedCustomerId: "coach_appointment_calendar_selected_customer_id",
     mobileViewMode: "coach_appointment_calendar_mobile_view_mode",
     statementMonth: "coach_appointment_calendar_statement_month",
-    statementYear: "coach_appointment_calendar_statement_year"
+    statementYear: "coach_appointment_calendar_statement_year",
+    lastDailyAutosaveDate: "coach_appointment_calendar_last_daily_autosave_date"
   };
 
   const DEMO_KEYS = {
@@ -64,13 +63,6 @@
     { value: "fitness", label: "Fitness" }
   ];
   const TASK_COLOR = "#8fd4ff";
-  const BUSINESS_MODES = {
-    solo: "solo",
-    company: "company"
-  };
-  const EMPLOYEE_LIMIT = 20;
-  const EMPLOYEE_COLUMNS_PER_PAGE = 6;
-  const EMPLOYEE_COLOR_PALETTE = ["#49dcb1", "#8fd4ff", "#ffb84d", "#6fb8ff", "#f484c4", "#ffd400", "#9b8cff", "#ff7d7d"];
   const DRAWER_NEW_CUSTOMER_VALUE = "__new_customer__";
   const MOBILE_BREAKPOINT = 780;
   const mobileMediaQuery = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT}px)`);
@@ -90,6 +82,13 @@
   const AUTO_BACKUP_MAX = 12;
   const AUTO_BACKUP_DEBOUNCE_MS = 2500;
   const AUTO_BACKUP_MIN_INTERVAL_MS = 2 * 60 * 1000;
+  const AUTOSAVE_SCHEDULE_SLOTS = [
+    { slotId: "00:00", hour: 0, minute: 0, label: "Midnight" },
+    { slotId: "08:00", hour: 8, minute: 0, label: "8:00 AM" },
+    { slotId: "16:00", hour: 16, minute: 0, label: "4:00 PM" }
+  ];
+  const AUTOSAVE_MIDNIGHT_KEEP_DAYS = 14;
+  const AUTOSAVE_INTRADAY_KEEP_DAYS = 7;
 
   const elements = {
     prevWeekBtn: document.getElementById("prevWeekBtn"),
@@ -129,6 +128,8 @@
     weekLabel: document.getElementById("weekLabel"),
     desktopCityLabel: document.getElementById("desktopCityLabel"),
     desktopWeatherBadge: document.getElementById("desktopWeatherBadge"),
+    desktopSetupSummary: document.getElementById("desktopSetupSummary"),
+    desktopSetupTemplate: document.getElementById("desktopSetupTemplate"),
     leftPanelEyebrow: document.getElementById("leftPanelEyebrow"),
     showCustomersBtn: document.getElementById("showCustomersBtn"),
     showTasksBtn: document.getElementById("showTasksBtn"),
@@ -182,8 +183,6 @@
     mobileNextDayBtn: document.getElementById("mobileNextDayBtn"),
     mobileViewKicker: document.getElementById("mobileViewKicker"),
     mobileViewSelect: document.getElementById("mobileViewSelect"),
-    mobileEmployeeSelectLabel: document.getElementById("mobileEmployeeSelectLabel"),
-    mobileEmployeeSelect: document.getElementById("mobileEmployeeSelect"),
     mobileCityLabel: document.getElementById("mobileCityLabel"),
     mobileDayViewBtn: document.getElementById("mobileDayViewBtn"),
     mobileWeekViewBtn: document.getElementById("mobileWeekViewBtn"),
@@ -218,8 +217,6 @@
     drawerSubjectPicker: document.getElementById("drawerSubjectPicker"),
     drawerNewCustomerField: document.getElementById("drawerNewCustomerField"),
     drawerNewCustomerName: document.getElementById("drawerNewCustomerName"),
-    appointmentEmployeeField: document.getElementById("appointmentEmployeeField"),
-    appointmentEmployeeId: document.getElementById("appointmentEmployeeId"),
     drawerTitle: document.getElementById("drawerTitle"),
     startTime: document.getElementById("startTime"),
     endTime: document.getElementById("endTime"),
@@ -237,6 +234,7 @@
     appointmentPaid: document.getElementById("appointmentPaid"),
     appointmentContactActions: document.getElementById("appointmentContactActions"),
     appointmentTextBtn: document.getElementById("appointmentTextBtn"),
+    appointmentTextClientBtn: document.getElementById("appointmentTextClientBtn"),
     appointmentPaymentReminderBtn: document.getElementById("appointmentPaymentReminderBtn"),
     appointmentEmailBtn: document.getElementById("appointmentEmailBtn")
   };
@@ -247,16 +245,8 @@
       const dismissed = window.localStorage.getItem(TEMPLATE_KEYS.nudgeDismissed) === "1";
       if (dismissed) return;
       const selected = window.localStorage.getItem(TEMPLATE_KEYS.selected) || "";
-      if (selected) {
-        window.localStorage.setItem(TEMPLATE_KEYS.nudgeDismissed, "1");
-        return;
-      }
-
-      const shouldOpen = window.confirm("Want to choose a business template to preload service types? (Trainer, Handyman, Cleaner, Tutor, etc.)");
       window.localStorage.setItem(TEMPLATE_KEYS.nudgeDismissed, "1");
-      if (shouldOpen) {
-        window.location.href = "./business-templates.html";
-      }
+      if (selected) return;
     } catch {}
   }
 
@@ -276,10 +266,6 @@
   let sports = readSports();
   let tasks = readTasks();
   let appointments = readAppointments();
-  let employees = readEmployees();
-  let businessMode = readBusinessMode();
-  let selectedEmployeeId = readSelectedEmployeeId();
-  let companyDayEmployeePage = 0;
   let visibleWeekStart = getStartOfWeek(new Date());
   let visibleMonthStart = getStartOfMonth(new Date());
   let monthSelectedDateKey = formatDateKey(new Date());
@@ -300,6 +286,7 @@
   let lockedScrollY = 0;
   let lastSwipeAt = 0;
   let nowIndicatorTimeoutId = null;
+  let scheduledAutosaveTimeoutId = null;
   let autoBackupEnabled = readAutoBackupEnabled();
   let autoBackupTimeoutId = null;
   let lastAutoBackupAt = 0;
@@ -336,17 +323,12 @@
   init();
 
   function init() {
-    if (!employees.some((employee) => employee.id === selectedEmployeeId)) {
-      const fallback = employees.find((employee) => employee.isActive) || employees[0] || null;
-      if (fallback?.id) {
-        writeSelectedEmployeeId(fallback.id);
-      }
-    }
+    runDueScheduledAutosaves();
+    scheduleNextScheduledAutosave();
 
     populateTimeSelect(elements.startTime);
     populateTimeSelect(elements.endTime);
     populateSportIconSelect(elements.sportIconKey);
-    populateEmployeeSelect(elements.appointmentEmployeeId, { includeArchived: true });
     if (elements.weatherCity) {
       elements.weatherCity.value = weatherState.city;
     }
@@ -396,7 +378,6 @@
     elements.agendaBtn?.addEventListener("click", handleAgendaButtonClick);
     elements.mobileAgendaBtn?.addEventListener("click", handleAgendaButtonClick);
     elements.mobileViewSelect?.addEventListener("change", handleMobileViewSelectChange);
-    elements.mobileEmployeeSelect?.addEventListener("change", handleMobileEmployeeSelectChange);
     elements.closeManageDrawerBtn?.addEventListener("click", closeManageDrawer);
     elements.menuBtn?.addEventListener("click", openMenuDrawer);
     elements.addBtn?.addEventListener("click", handleQuickAddClick);
@@ -492,13 +473,13 @@
     renderDesktopTopbarNav();
     renderWeekLabel();
     renderDesktopToolbarWeather();
+    renderSetupSummary();
     renderSports();
     renderCustomers();
     renderDesktopCustomerList();
     renderTasks();
     renderLeftPanel();
     renderWeatherStatus();
-    renderMobileEmployeeSelect();
     renderMobileDayBar();
     renderCalendar();
     updateNowIndicator();
@@ -522,7 +503,8 @@
 
     if (mobileViewMode === MOBILE_VIEW_MODES.day) {
       if (elements.weekLabel) {
-        elements.weekLabel.textContent = selectedDay.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+        const dateLabel = selectedDay.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+        elements.weekLabel.textContent = isToday(selectedDay) ? `${dateLabel} (Today)` : dateLabel;
       }
       if (elements.monthLabel) {
         elements.monthLabel.textContent = formatMonthYear(getStartOfMonth(selectedDay));
@@ -630,7 +612,7 @@
         return;
       }
 
-      const html = `${getWeatherIconMarkup("neutral")}<span>--</span>`;
+      const html = `${getWeatherIconMarkup("neutral")}<span>-- / --</span>`;
       badgeNodes.forEach((node) => {
         node.hidden = false;
         node.innerHTML = html;
@@ -640,13 +622,55 @@
     }
 
     const visual = getWeatherVisual(weather.weatherCode);
-    const tempLabel = Number.isFinite(weather.maxTemp) ? `${Math.round(weather.maxTemp)}\u00B0` : "--";
-    const html = `${visual.icon}<span>${escapeHtml(tempLabel)}</span>`;
+    const high = Number.isFinite(weather.maxTemp) ? `${Math.round(weather.maxTemp)}\u00B0` : "--";
+    const low = Number.isFinite(weather.minTemp) ? `${Math.round(weather.minTemp)}\u00B0` : "--";
+    const html = `${visual.icon}<span>${escapeHtml(`${high} / ${low}`)}</span>`;
     badgeNodes.forEach((node) => {
       node.hidden = false;
       node.innerHTML = html;
       setBadgeState(node, visual.className);
     });
+  }
+
+  function readBusinessTemplateSelected() {
+    try {
+      return window.localStorage.getItem(TEMPLATE_KEYS.selected) || "";
+    } catch {
+      return "";
+    }
+  }
+
+  function formatBusinessTemplateFallbackLabel(templateId) {
+    const raw = String(templateId || "").trim();
+    if (!raw) return "Not set";
+
+    return raw
+      .replaceAll("-", " ")
+      .replaceAll("_", " ")
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((word) => `${word.slice(0, 1).toUpperCase()}${word.slice(1)}`)
+      .join(" ");
+  }
+
+  function resolveBusinessTemplateLabel(templateId) {
+    const id = String(templateId || "").trim();
+    if (!id) return "Not set";
+
+    const custom = readCustomBusinessTemplates().find((entry) => entry && entry.id === id && entry.label);
+    if (custom?.label) return custom.label;
+
+    return formatBusinessTemplateFallbackLabel(id);
+  }
+
+  function renderSetupSummary() {
+    if (!elements.desktopSetupSummary || !elements.desktopSetupTemplate) return;
+
+    const selectedTemplateId = readBusinessTemplateSelected();
+    elements.desktopSetupTemplate.textContent = resolveBusinessTemplateLabel(selectedTemplateId);
+
+    const hasTemplate = Boolean(selectedTemplateId);
+    elements.desktopSetupSummary.classList.toggle("is-empty", !hasTemplate);
   }
 
   function renderLeftPanel() {
@@ -1012,22 +1036,6 @@
   function renderCalendar() {
     if (!elements.calendarGrid) return;
 
-    if (businessMode === BUSINESS_MODES.company && (mobileViewMode === MOBILE_VIEW_MODES.day || mobileViewMode === MOBILE_VIEW_MODES.week)) {
-      elements.calendarGrid.classList.remove("is-month-view");
-      const shouldUseSingleColumnDayLayout = isMobileLayout() && mobileViewMode === MOBILE_VIEW_MODES.day;
-      elements.calendarGrid.classList.toggle("is-mobile-day-view", shouldUseSingleColumnDayLayout);
-      elements.calendarGrid.innerHTML = mobileViewMode === MOBILE_VIEW_MODES.day
-        ? renderCompanyDayView()
-        : renderCompanyWeekView();
-
-      Array.from(elements.calendarGrid.querySelectorAll(".time-slot")).forEach((slot) => {
-        slot.addEventListener("dragover", handleTimeSlotDragOver);
-        slot.addEventListener("dragleave", handleTimeSlotDragLeave);
-        slot.addEventListener("drop", handleTimeSlotDrop);
-      });
-      return;
-    }
-
     if (mobileViewMode === MOBILE_VIEW_MODES.agenda) {
       elements.calendarGrid.classList.remove("is-month-view");
       elements.calendarGrid.classList.remove("is-mobile-day-view");
@@ -1218,22 +1226,6 @@
     const startKey = formatDateKey(visibleWeekStart);
     const endKey = formatDateKey(weekEnd);
 
-    const agendaHeader = `
-      <div class="agenda-board-header" aria-label="Weekly Agenda navigation">
-        <button class="agenda-week-nav" type="button" data-week-nav="prev" aria-label="Previous week">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M14.5 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"></path>
-          </svg>
-        </button>
-        <h2 class="agenda-board-title">Weekly Agenda</h2>
-        <button class="agenda-week-nav" type="button" data-week-nav="next" aria-label="Next week">
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M9.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"></path>
-          </svg>
-        </button>
-      </div>
-    `;
-
     const weekAppointments = appointments
       .filter((appointment) => appointment.dateKey >= startKey && appointment.dateKey <= endKey)
       .slice()
@@ -1242,6 +1234,22 @@
         if (dateCompare !== 0) return dateCompare;
         return a.startMinutes - b.startMinutes;
       });
+
+    const agendaHeader = `
+      <div class="agenda-board-header" aria-label="Weekly Agenda navigation">
+        <button class="agenda-week-nav" type="button" data-week-nav="prev" aria-label="Previous week">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M14.5 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+        <h2 class="agenda-board-title">Weekly Agenda (${weekAppointments.length})</h2>
+        <button class="agenda-week-nav" type="button" data-week-nav="next" aria-label="Next week">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M9.5 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+      </div>
+    `;
 
     if (!weekAppointments.length) {
       return `
@@ -1508,22 +1516,6 @@
     elements.mobileDayLabel.textContent = rangeLabel;
   }
 
-  function renderMobileEmployeeSelect() {
-    if (!elements.mobileEmployeeSelect || !elements.mobileEmployeeSelectLabel) return;
-
-    const activeEmployees = employees.filter((employee) => employee.isActive).slice(0, EMPLOYEE_LIMIT);
-    const shouldShow = isMobileLayout()
-      && businessMode === BUSINESS_MODES.company
-      && mobileViewMode === MOBILE_VIEW_MODES.day
-      && activeEmployees.length > 1;
-
-    elements.mobileEmployeeSelectLabel.hidden = !shouldShow;
-    if (!shouldShow) return;
-
-    populateEmployeeSelect(elements.mobileEmployeeSelect, { includeArchived: false });
-    elements.mobileEmployeeSelect.value = resolveEmployeeId(selectedEmployeeId);
-  }
-
   function renderScheduleHeader(day) {
     const weather = weatherState.dailyByDate[formatDateKey(day)];
     const isDayMode = mobileViewMode === MOBILE_VIEW_MODES.day;
@@ -1757,6 +1749,7 @@
     return mins ? `${hours}h ${mins}m` : `${hours}h`;
   }
 
+  /* Solo-only build: employee/company mode removed.
   function getCompanyCalendarEmployees() {
     const active = employees.filter((employee) => employee.isActive).slice(0, EMPLOYEE_LIMIT);
     return (active.length ? active : employees.slice(0, EMPLOYEE_LIMIT)).slice();
@@ -1908,7 +1901,7 @@
           <div class="company-day-toolbar-label">${escapeHtml(rangeLabel)}</div>
           <button class="ghost-icon-button company-day-nav" type="button" data-company-day-nav="next" ${canNext ? "" : "disabled"} aria-label="Next employees">\u203A</button>
         </div>
-        <a class="primary-button company-day-add" href="./employees.html">Add employee</a>
+        <a class="primary-button company-day-add" href="./employees.html#employees-manager">Add employee</a>
       </div>
     `;
   }
@@ -1920,7 +1913,7 @@
     const visibleEmployees = pageInfo.visibleEmployees;
 
     if (pageInfo.isSingleColumn && !visibleEmployees.length) {
-      return `<div class="appointment-empty">No employees yet. Open <a class="customer-contact-link" href="./employees.html">Employees</a> to add your team.</div>`;
+      return `<div class="appointment-empty">No employees yet. Open <a class="customer-contact-link" href="./employees.html#employees-manager">Employees</a> to add your team.</div>`;
     }
 
     const displayedColumns = pageInfo.isSingleColumn ? Math.max(1, visibleEmployees.length) : EMPLOYEE_COLUMNS_PER_PAGE;
@@ -1951,7 +1944,7 @@
     const days = Array.from({ length: 7 }, (_, index) => addDays(visibleWeekStart, index));
     const visibleEmployees = employees.filter((employee) => employee.isActive).slice(0, EMPLOYEE_LIMIT);
     if (!visibleEmployees.length) {
-      return `<div class="appointment-empty">No employees yet. Open <a class="customer-contact-link" href="./employees.html">Employees</a> to add your team.</div>`;
+      return `<div class="appointment-empty">No employees yet. Open <a class="customer-contact-link" href="./employees.html#employees-manager">Employees</a> to add your team.</div>`;
     }
 
     const dayHeaders = days.map((day) => {
@@ -2026,6 +2019,7 @@
       </section>
     `;
   }
+  */
 
   function renderNowIndicator(day) {
     if (!isToday(day)) return "";
@@ -2551,7 +2545,6 @@
     const slot = event.currentTarget;
     const dateKey = slot?.getAttribute("data-date-key");
     const startMinutes = Number.parseInt(slot?.getAttribute("data-start-minutes") || "", 10);
-    const employeeId = slot?.getAttribute("data-employee-id") || "";
     clearDropTargets();
 
     const entrySelection = activeDragSelection
@@ -2566,8 +2559,7 @@
       entryName: entrySelection.name,
       entryNote: entrySelection.note,
       dateKey,
-      startMinutes,
-      employeeId
+      startMinutes
     });
 
     activeDragSelection = null;
@@ -2595,25 +2587,6 @@
       const direction = monthNav.getAttribute("data-month-nav");
       if (direction === "prev") shiftMonth(-1);
       if (direction === "next") shiftMonth(1);
-      return;
-    }
-
-    const companyDayNav = event.target instanceof Element
-      ? event.target.closest("[data-company-day-nav]")
-      : null;
-
-    if (companyDayNav) {
-      if (businessMode !== BUSINESS_MODES.company || mobileViewMode !== MOBILE_VIEW_MODES.day || isMobileLayout()) return;
-      const direction = companyDayNav.getAttribute("data-company-day-nav");
-      const list = getCompanyCalendarEmployees();
-      const pageCount = Math.max(1, Math.ceil(list.length / EMPLOYEE_COLUMNS_PER_PAGE));
-      if (direction === "prev") {
-        companyDayEmployeePage = Math.max(0, companyDayEmployeePage - 1);
-      }
-      if (direction === "next") {
-        companyDayEmployeePage = Math.min(pageCount - 1, companyDayEmployeePage + 1);
-      }
-      render();
       return;
     }
 
@@ -2654,47 +2627,6 @@
       return;
     }
 
-    const companyCell = event.target instanceof Element
-      ? event.target.closest("[data-company-cell-action='open']")
-      : null;
-
-    if (companyCell) {
-      const dateKey = companyCell.getAttribute("data-date-key");
-      const employeeId = companyCell.getAttribute("data-employee-id") || "";
-      if (!dateKey) return;
-
-      const activeSelection = getActiveScheduleSelection();
-      const startMinutes = getDefaultCreateStartMinutes(dateKey);
-      const selectionConfig = activeSelection?.id || activeSelection?.name
-        ? {
-          entryType: activeSelection.type,
-          entryId: activeSelection.id,
-          entryName: activeSelection.name,
-          entryNote: activeSelection.note
-        }
-        : {
-          entryType: "task",
-          entryId: "",
-          entryName: "",
-          entryNote: ""
-        };
-
-      openDrawer({
-        mode: "create",
-        ...selectionConfig,
-        dateKey,
-        startMinutes,
-        employeeId
-      });
-
-      if (!selectionConfig.entryId && selectionConfig.entryType === "task") {
-        window.setTimeout(() => {
-          elements.eventTitleInput?.focus?.();
-        }, 0);
-      }
-      return;
-    }
-
     const slot = event.target instanceof Element
       ? event.target.closest("[data-slot-action='open']")
       : null;
@@ -2703,7 +2635,6 @@
     if (slot) {
       const dateKey = slot.getAttribute("data-date-key");
       const startMinutes = Number.parseInt(slot.getAttribute("data-start-minutes") || "", 10);
-      const employeeId = slot.getAttribute("data-employee-id") || "";
       if (!dateKey || !Number.isFinite(startMinutes)) return;
 
       if (activeSelection?.id || activeSelection?.name) {
@@ -2714,8 +2645,7 @@
           entryName: activeSelection.name,
           entryNote: activeSelection.note,
           dateKey,
-          startMinutes,
-          employeeId
+          startMinutes
         });
         return;
       }
@@ -2727,8 +2657,7 @@
         entryName: "",
         entryNote: "",
         dateKey,
-        startMinutes,
-        employeeId
+        startMinutes
       });
       window.setTimeout(() => {
         elements.eventTitleInput?.focus?.();
@@ -3064,7 +2993,7 @@
   }
 
   function updateAppointmentContactActions() {
-    if (!elements.appointmentContactActions || !elements.appointmentTextBtn || !elements.appointmentEmailBtn || !elements.appointmentPaymentReminderBtn) return;
+    if (!elements.appointmentContactActions || !elements.appointmentTextBtn || !elements.appointmentTextClientBtn || !elements.appointmentEmailBtn || !elements.appointmentPaymentReminderBtn) return;
 
     const entryType = valueOf(elements.appointmentEntryType) || "customer";
     if (entryType !== "customer") {
@@ -3127,9 +3056,13 @@
     if (hasText) {
       elements.appointmentTextBtn.hidden = false;
       elements.appointmentTextBtn.href = buildSmsHref(smsNumber, message);
+      elements.appointmentTextClientBtn.hidden = false;
+      elements.appointmentTextClientBtn.href = buildSmsHref(smsNumber, "");
     } else {
       elements.appointmentTextBtn.hidden = true;
       elements.appointmentTextBtn.href = "#";
+      elements.appointmentTextClientBtn.hidden = true;
+      elements.appointmentTextClientBtn.href = "#";
     }
 
     if (hasPaymentReminder) {
@@ -3221,15 +3154,6 @@
         ? String(customers.find((customer) => customer.id === entryId)?.sportId || "").trim()
         : "";
       elements.appointmentSportId.value = savedSportId || customerSportId || "";
-    }
-
-    const desiredEmployeeId = resolveEmployeeId(appointment?.employeeId || config.employeeId || selectedEmployeeId);
-    if (elements.appointmentEmployeeField) {
-      elements.appointmentEmployeeField.hidden = businessMode !== BUSINESS_MODES.company;
-    }
-    if (elements.appointmentEmployeeId) {
-      populateEmployeeSelect(elements.appointmentEmployeeId, { includeArchived: true });
-      elements.appointmentEmployeeId.value = desiredEmployeeId;
     }
 
     if (elements.court) elements.court.value = appointment?.court || "";
@@ -3443,7 +3367,6 @@
     const entryName = valueOf(elements.appointmentEntryName);
     const entryNote = valueOf(elements.appointmentEntryNote);
     const sportId = entryType === "customer" ? valueOf(elements.appointmentSportId) : "";
-    const employeeId = resolveEmployeeId(valueOf(elements.appointmentEmployeeId) || selectedEmployeeId);
     const dateKey = valueOf(elements.appointmentDateKey);
     const startMinutes = Number.parseInt(valueOf(elements.startTime), 10);
     const endMinutes = Number.parseInt(valueOf(elements.endTime), 10);
@@ -3508,7 +3431,6 @@
     const blockedWindow = getAppointmentBlockedWindow({ startMinutes, endMinutes, locationMode, travelMinutes, bufferMinutes });
     const overlaps = appointments
       .filter((entry) => entry.dateKey === dateKey && entry.id !== appointmentId)
-      .filter((entry) => businessMode !== BUSINESS_MODES.company || resolveEmployeeId(entry.employeeId) === employeeId)
       .filter((entry) => {
         const otherWindow = getAppointmentBlockedWindow(entry);
         return blockedWindow.startMinutes < otherWindow.endMinutes && blockedWindow.endMinutes > otherWindow.startMinutes;
@@ -3545,7 +3467,6 @@
       entryName: entryType === "task" && !entryId ? draftTaskName : "",
       entryNote: entryType === "task" && !entryId ? entryNote : "",
       sportId,
-      employeeId,
       dateKey,
       startMinutes,
       endMinutes,
@@ -3604,12 +3525,15 @@
 
   function buildBackupPayload() {
     return {
-      version: 3,
+      version: 4,
       exportedAt: new Date().toISOString(),
       visibleWeekStart: formatDateKey(visibleWeekStart),
       leftPanelMode,
       weatherCity: weatherState.city || "",
       userEmail: readUserEmail(),
+      brandingSettings: (() => {
+        try { return window.CalApptBranding?.readSettings?.() || null; } catch { return null; }
+      })(),
       businessTemplateSelected: window.localStorage.getItem(TEMPLATE_KEYS.selected) || "",
       customBusinessTemplates: readCustomBusinessTemplates(),
       customers,
@@ -3644,8 +3568,181 @@
     }, AUTO_BACKUP_DEBOUNCE_MS);
   }
 
-  function runAutoBackup(options = {}) {
+  function readScheduledAutosaveState() {
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEYS.scheduledAutosaveState);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (!parsed || typeof parsed !== "object") return {};
+      const next = {};
+      Object.keys(parsed).forEach((key) => {
+        const value = parsed[key];
+        if (typeof value === "string") next[key] = value;
+      });
+      return next;
+    } catch {
+      return {};
+    }
+  }
+
+  function writeScheduledAutosaveState(state) {
+    return safeLocalStorageSet(STORAGE_KEYS.scheduledAutosaveState, JSON.stringify(state || {}));
+  }
+
+  function buildScheduledSlotTime(now, slot) {
+    const next = new Date(now);
+    next.setHours(slot.hour, slot.minute, 12, 0);
+    return next;
+  }
+
+  function runDueScheduledAutosaves() {
     if (!autoBackupEnabled) return;
+
+    const now = new Date();
+    const todayKey = formatDateKey(now);
+    const state = readScheduledAutosaveState();
+
+    const dueSlots = AUTOSAVE_SCHEDULE_SLOTS
+      .filter((slot) => {
+        const slotTime = buildScheduledSlotTime(now, slot);
+        if (now.getTime() < slotTime.getTime()) return false;
+        return state[slot.slotId] !== todayKey;
+      })
+      .sort((left, right) => buildScheduledSlotTime(now, left).getTime() - buildScheduledSlotTime(now, right).getTime());
+
+    if (!dueSlots.length) return;
+
+    let updated = false;
+    dueSlots.forEach((slot) => {
+      const saved = runAutoBackup({ force: true, kind: "scheduled", slotId: slot.slotId, dayKey: todayKey });
+      if (!saved) return;
+      state[slot.slotId] = todayKey;
+      updated = true;
+    });
+
+    if (updated) {
+      writeScheduledAutosaveState(state);
+    }
+  }
+
+  function scheduleNextScheduledAutosave() {
+    if (scheduledAutosaveTimeoutId) {
+      window.clearTimeout(scheduledAutosaveTimeoutId);
+      scheduledAutosaveTimeoutId = null;
+    }
+    if (!autoBackupEnabled) return;
+
+    const now = new Date();
+    let nextTime = null;
+
+    AUTOSAVE_SCHEDULE_SLOTS.forEach((slot) => {
+      const candidate = buildScheduledSlotTime(now, slot);
+      if (candidate.getTime() <= now.getTime() + 1000) {
+        candidate.setDate(candidate.getDate() + 1);
+      }
+      if (!nextTime || candidate.getTime() < nextTime.getTime()) {
+        nextTime = candidate;
+      }
+    });
+
+    if (!nextTime) return;
+    const delay = Math.max(60 * 1000, nextTime.getTime() - now.getTime());
+
+    scheduledAutosaveTimeoutId = window.setTimeout(() => {
+      scheduledAutosaveTimeoutId = null;
+      runDueScheduledAutosaves();
+      scheduleNextScheduledAutosave();
+    }, delay);
+  }
+
+  function parseAutosaveCreatedAt(entry) {
+    const raw = String(entry?.createdAt || entry?.payload?.exportedAt || "");
+    const parsed = raw ? Date.parse(raw) : NaN;
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+
+  function inferAutosaveDayKey(entry) {
+    const explicit = String(entry?.dayKey || "").trim();
+    if (explicit) return explicit;
+    const stamp = parseAutosaveCreatedAt(entry);
+    return stamp ? formatDateKey(new Date(stamp)) : "";
+  }
+
+  function pruneAutoBackups(backups) {
+    const list = (Array.isArray(backups) ? backups : []).filter(Boolean);
+    if (!list.length) return [];
+
+    const now = new Date();
+    const todayKey = formatDateKey(now);
+    const intradayCutoff = formatDateKey(addDays(now, -(AUTOSAVE_INTRADAY_KEEP_DAYS - 1)));
+
+    const midnightByDay = new Map();
+    const intradayByKey = new Map();
+    const other = [];
+
+    list.forEach((entry) => {
+      const kind = String(entry?.kind || "").trim();
+      const slotId = String(entry?.slotId || "").trim();
+      const dayKey = inferAutosaveDayKey(entry);
+
+      if (kind === "scheduled" && slotId === "00:00") {
+        if (!dayKey) return;
+        const existing = midnightByDay.get(dayKey);
+        if (!existing) {
+          midnightByDay.set(dayKey, entry);
+          return;
+        }
+        if (parseAutosaveCreatedAt(entry) >= parseAutosaveCreatedAt(existing)) {
+          midnightByDay.set(dayKey, entry);
+        }
+        return;
+      }
+
+      if (kind === "scheduled" && slotId) {
+        if (!dayKey) return;
+        if (dayKey < intradayCutoff || dayKey > todayKey) return;
+        const key = `${slotId}|${dayKey}`;
+        const existing = intradayByKey.get(key);
+        if (!existing) {
+          intradayByKey.set(key, entry);
+          return;
+        }
+        if (parseAutosaveCreatedAt(entry) >= parseAutosaveCreatedAt(existing)) {
+          intradayByKey.set(key, entry);
+        }
+        return;
+      }
+
+      other.push(entry);
+    });
+
+    const keptMidnightDays = Array.from(midnightByDay.keys())
+      .sort((left, right) => right.localeCompare(left))
+      .slice(0, AUTOSAVE_MIDNIGHT_KEEP_DAYS);
+    const keptMidnight = keptMidnightDays.map((dayKey) => midnightByDay.get(dayKey)).filter(Boolean);
+
+    const keptIntraday = Array.from(intradayByKey.values())
+      .sort((left, right) => parseAutosaveCreatedAt(right) - parseAutosaveCreatedAt(left));
+
+    const keptOther = other
+      .sort((left, right) => parseAutosaveCreatedAt(right) - parseAutosaveCreatedAt(left))
+      .slice(0, AUTO_BACKUP_MAX);
+
+    const combined = [...keptMidnight, ...keptIntraday, ...keptOther];
+    const seen = new Set();
+    const unique = [];
+    combined.forEach((entry) => {
+      const id = String(entry?.id || "");
+      if (!id) return;
+      if (seen.has(id)) return;
+      seen.add(id);
+      unique.push(entry);
+    });
+
+    return unique.sort((left, right) => parseAutosaveCreatedAt(right) - parseAutosaveCreatedAt(left));
+  }
+
+  function runAutoBackup(options = {}) {
+    if (!autoBackupEnabled) return false;
 
     const force = Boolean(options.force);
     const now = Date.now();
@@ -3659,13 +3756,20 @@
     lastAutoBackupSignature = signature || lastAutoBackupSignature;
 
     const backups = readAutoBackups();
+    const kind = typeof options.kind === "string" ? options.kind : "change";
+    const slotId = typeof options.slotId === "string" ? options.slotId : "";
+    const dayKey = typeof options.dayKey === "string" ? options.dayKey : "";
+
     backups.unshift({
-      id: createId("autosave"),
+      id: createId(kind === "scheduled" ? "autosave-scheduled" : "autosave"),
       createdAt: payload.exportedAt,
+      kind,
+      slotId,
+      dayKey,
       payload
     });
 
-    writeAutoBackups(backups.slice(0, AUTO_BACKUP_MAX));
+    return writeAutoBackups(pruneAutoBackups(backups));
   }
 
   function handleExportBackup() {
@@ -3728,6 +3832,9 @@
       const nextCustomBusinessTemplates = Array.isArray(parsed.customBusinessTemplates)
         ? parsed.customBusinessTemplates
         : [];
+      const nextBrandingSettings = parsed.brandingSettings && typeof parsed.brandingSettings === "object"
+        ? parsed.brandingSettings
+        : null;
 
       customers = nextCustomers.length ? nextCustomers : [];
       sports = nextSports.length ? nextSports : DEFAULT_SPORTS.slice();
@@ -3741,6 +3848,11 @@
       selectedCustomerId = "";
       writeSelectedCustomerId(selectedCustomerId);
       selectedTaskId = "";
+      if (nextBrandingSettings) {
+        try {
+          window.CalApptBranding?.writeSettings?.(nextBrandingSettings);
+        } catch {}
+      }
 
       writeCustomers();
       writeSports();
@@ -4473,14 +4585,6 @@
     setMobileViewMode(MOBILE_VIEW_MODES.day);
   }
 
-  function handleMobileEmployeeSelectChange(event) {
-    if (!(event?.target instanceof HTMLSelectElement)) return;
-    const nextId = resolveEmployeeId(event.target.value);
-    if (!nextId || nextId === selectedEmployeeId) return;
-    writeSelectedEmployeeId(nextId);
-    render();
-  }
-
   function setMobileViewMode(mode) {
     const nextMode = mode === MOBILE_VIEW_MODES.agenda
       ? MOBILE_VIEW_MODES.agenda
@@ -4508,6 +4612,18 @@
     document.body.classList.toggle(
       "is-month-view",
       mobileViewMode === MOBILE_VIEW_MODES.month
+    );
+    document.body.classList.toggle(
+      "is-week-view",
+      mobileViewMode === MOBILE_VIEW_MODES.week
+    );
+    document.body.classList.toggle(
+      "is-day-view",
+      mobileViewMode === MOBILE_VIEW_MODES.day
+    );
+    document.body.classList.toggle(
+      "is-agenda-view",
+      mobileViewMode === MOBILE_VIEW_MODES.agenda
     );
     document.body.classList.toggle(
       "is-mobile-week-view",
@@ -4712,10 +4828,17 @@
   function handleVisibilityChange() {
     autoBackupEnabled = readAutoBackupEnabled();
     if (document.visibilityState === "hidden") {
+      if (scheduledAutosaveTimeoutId) {
+        window.clearTimeout(scheduledAutosaveTimeoutId);
+        scheduledAutosaveTimeoutId = null;
+      }
       runAutoBackup({ force: true });
       return;
     }
     if (document.visibilityState !== "visible") return;
+    runDueScheduledAutosaves();
+    scheduleNextScheduledAutosave();
+    renderSetupSummary();
     syncWeatherCityFromStorage();
     updateNowIndicator();
   }
@@ -4787,28 +4910,6 @@
     select.innerHTML = SPORT_ICON_CHOICES.map((option) => `
       <option value="${option.value}">${escapeHtml(option.label)}</option>
     `).join("");
-  }
-
-  function populateEmployeeSelect(select, options = {}) {
-    if (!select) return;
-    const includeArchived = options.includeArchived !== false;
-    const list = (Array.isArray(employees) ? employees : [])
-      .filter((employee) => includeArchived ? true : employee.isActive)
-      .slice()
-      .sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" }));
-
-    select.innerHTML = list.map((employee) => {
-      const suffix = employee.isActive ? "" : " (Archived)";
-      return `<option value="${escapeHtml(employee.id)}">${escapeHtml(`${employee.name}${suffix}`)}</option>`;
-    }).join("");
-  }
-
-  function resolveEmployeeId(candidateId) {
-    const id = String(candidateId || "").trim();
-    const match = id ? employees.find((employee) => employee.id === id) : null;
-    if (match?.id) return match.id;
-    const fallback = employees.find((employee) => employee.isActive) || employees[0] || null;
-    return fallback?.id || "";
   }
 
   function isDemoDisabled() {
@@ -5019,78 +5120,6 @@
     }
   }
 
-  function normalizeEmployee(employee, index = 0) {
-    const fallbackId = createId("employee");
-    const id = typeof employee?.id === "string" ? employee.id.trim() : "";
-    const name = typeof employee?.name === "string" ? employee.name.trim() : "";
-    const color = typeof employee?.color === "string" && employee.color.trim()
-      ? employee.color.trim()
-      : (EMPLOYEE_COLOR_PALETTE[index % EMPLOYEE_COLOR_PALETTE.length] || "#49dcb1");
-    const isActive = employee?.isActive === false ? false : true;
-
-    if (!id && !name) return null;
-
-    return {
-      id: id || fallbackId,
-      name: name || `Employee ${index + 1}`,
-      color,
-      isActive
-    };
-  }
-
-  function readEmployees() {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEYS.employees);
-      if (raw === null) {
-        const seeded = [
-          { id: "emp_1", name: "Employee 1", color: EMPLOYEE_COLOR_PALETTE[0] || "#49dcb1", isActive: true },
-          { id: "emp_2", name: "Employee 2", color: EMPLOYEE_COLOR_PALETTE[1] || "#8fd4ff", isActive: true }
-        ];
-        safeSeedLocalStorageJson(STORAGE_KEYS.employees, seeded);
-        return seeded.map(normalizeEmployee).filter(Boolean);
-      }
-
-      const parsed = raw ? JSON.parse(raw) : [];
-      const normalized = (Array.isArray(parsed) ? parsed : [])
-        .map((entry, index) => normalizeEmployee(entry, index))
-        .filter(Boolean)
-        .slice(0, EMPLOYEE_LIMIT);
-
-      if (!normalized.length) {
-        const seeded = [
-          { id: "emp_1", name: "Employee 1", color: EMPLOYEE_COLOR_PALETTE[0] || "#49dcb1", isActive: true },
-          { id: "emp_2", name: "Employee 2", color: EMPLOYEE_COLOR_PALETTE[1] || "#8fd4ff", isActive: true }
-        ];
-        safeSeedLocalStorageJson(STORAGE_KEYS.employees, seeded);
-        return seeded.map(normalizeEmployee).filter(Boolean);
-      }
-
-      return normalized;
-    } catch {
-      return [
-        { id: "emp_1", name: "Employee 1", color: EMPLOYEE_COLOR_PALETTE[0] || "#49dcb1", isActive: true },
-        { id: "emp_2", name: "Employee 2", color: EMPLOYEE_COLOR_PALETTE[1] || "#8fd4ff", isActive: true }
-      ].map(normalizeEmployee).filter(Boolean);
-    }
-  }
-
-  function readBusinessMode() {
-    try {
-      const saved = window.localStorage.getItem(STORAGE_KEYS.businessMode);
-      return saved === BUSINESS_MODES.company ? BUSINESS_MODES.company : BUSINESS_MODES.solo;
-    } catch {
-      return BUSINESS_MODES.solo;
-    }
-  }
-
-  function readSelectedEmployeeId() {
-    try {
-      return window.localStorage.getItem(STORAGE_KEYS.selectedEmployeeId) || "";
-    } catch {
-      return "";
-    }
-  }
-
   function readWeatherCity() {
     try {
       return window.localStorage.getItem(STORAGE_KEYS.weatherCity) || "";
@@ -5180,30 +5209,6 @@
     }
   }
 
-  function writeEmployees() {
-    employees = (Array.isArray(employees) ? employees : [])
-      .map((entry, index) => normalizeEmployee(entry, index))
-      .filter(Boolean)
-      .slice(0, EMPLOYEE_LIMIT);
-
-    if (safeLocalStorageSet(STORAGE_KEYS.employees, JSON.stringify(employees))) {
-      scheduleAutoBackup();
-    }
-  }
-
-  function writeBusinessMode(mode) {
-    const nextMode = mode === BUSINESS_MODES.company ? BUSINESS_MODES.company : BUSINESS_MODES.solo;
-    businessMode = nextMode;
-    if (safeLocalStorageSet(STORAGE_KEYS.businessMode, nextMode)) {
-      scheduleAutoBackup();
-    }
-  }
-
-  function writeSelectedEmployeeId(employeeId) {
-    selectedEmployeeId = employeeId || "";
-    safeLocalStorageSet(STORAGE_KEYS.selectedEmployeeId, selectedEmployeeId);
-  }
-
   function writeWeatherCity(city) {
     if (safeLocalStorageSet(STORAGE_KEYS.weatherCity, city)) {
       scheduleAutoBackup();
@@ -5221,7 +5226,7 @@
   }
 
   function writeAutoBackups(backups) {
-    safeLocalStorageSet(STORAGE_KEYS.autoBackups, JSON.stringify(backups || []));
+    return safeLocalStorageSet(STORAGE_KEYS.autoBackups, JSON.stringify(backups || []));
   }
 
   function writeLeftPanelMode(mode) {
@@ -5713,7 +5718,6 @@
       entryName,
       entryNote,
       sportId: String(appointment.sportId || "").trim(),
-      employeeId: String(appointment.employeeId || "").trim(),
       dateKey: appointment.dateKey,
       startMinutes,
       endMinutes,

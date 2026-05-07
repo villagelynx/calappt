@@ -47,6 +47,7 @@
                 <option value="false">Off</option>
               </select>
             </label>
+            <p class="appointment-empty">Tip: Autosaves are stored on this device. Use <strong>Download</strong> to save a <code>.json</code> file you can keep.</p>
             <div class="customer-form-actions">
               <button id="createSnapshotBtn" class="secondary-button" type="button">Create snapshot now</button>
               <div class="customer-form-actions-right">
@@ -92,18 +93,29 @@
           sports: "coach_appointment_calendar_sports",
           tasks: "coach_appointment_calendar_tasks",
           appointments: "coach_appointment_calendar_appointments",
+          billingDocuments: "coach_appointment_calendar_billing_documents",
+          billingPayments: "coach_appointment_calendar_billing_payments",
           weatherCity: "coach_appointment_calendar_weather_city",
           userEmail: "coach_appointment_calendar_user_email",
           leftMode: "coach_appointment_calendar_left_mode",
           selectedCustomerId: "coach_appointment_calendar_selected_customer_id",
           mobileViewMode: "coach_appointment_calendar_mobile_view_mode",
           autoBackups: "coach_appointment_calendar_auto_backups",
-          autoBackupEnabled: "coach_appointment_calendar_auto_backup_enabled"
+          autoBackupEnabled: "coach_appointment_calendar_auto_backup_enabled",
+          scheduledAutosaveState: "coach_appointment_calendar_scheduled_autosave_state",
+          businessTemplateSelected: "coach_appointment_calendar_business_template",
+          customBusinessTemplates: "coach_appointment_calendar_custom_business_templates",
+          lastDailyAutosaveDate: "coach_appointment_calendar_last_daily_autosave_date"
         };
 
         const DEMO_KEYS = {
           disabled: "coach_appointment_calendar_demo_disabled"
         };
+
+        const CALAPPT_STORAGE_PREFIX = "coach_appointment_calendar_";
+        const AUTOSAVE_MIDNIGHT_KEEP_DAYS = 14;
+        const AUTOSAVE_INTRADAY_KEEP_DAYS = 7;
+        const AUTOSAVE_OTHER_KEEP_MAX = 12;
 
         const formEl = document.getElementById("adminSettingsForm");
         const enabledEl = document.getElementById("autosaveEnabledSelect");
@@ -197,11 +209,106 @@
           return `${year}-${month}-${day}`;
         };
 
+        const addDays = (date, days) => {
+          const next = new Date(date);
+          next.setDate(next.getDate() + days);
+          return next;
+        };
+
+        const parseAutosaveCreatedAt = (entry) => {
+          const raw = String(entry?.createdAt || entry?.payload?.exportedAt || "");
+          const parsed = raw ? Date.parse(raw) : NaN;
+          return Number.isFinite(parsed) ? parsed : 0;
+        };
+
+        const inferAutosaveDayKey = (entry) => {
+          const explicit = String(entry?.dayKey || "").trim();
+          if (explicit) return explicit;
+          const stamp = parseAutosaveCreatedAt(entry);
+          return stamp ? formatDateKey(new Date(stamp)) : "";
+        };
+
+        const pruneAutoBackups = (backups) => {
+          const list = (Array.isArray(backups) ? backups : []).filter(Boolean);
+          if (!list.length) return [];
+
+          const now = new Date();
+          const todayKey = formatDateKey(now);
+          const intradayCutoff = formatDateKey(addDays(now, -(AUTOSAVE_INTRADAY_KEEP_DAYS - 1)));
+
+          const midnightByDay = new Map();
+          const intradayByKey = new Map();
+          const other = [];
+
+          list.forEach((entry) => {
+            const kind = String(entry?.kind || "").trim();
+            const slotId = String(entry?.slotId || "").trim();
+            const dayKey = inferAutosaveDayKey(entry);
+
+            if (kind === "scheduled" && slotId === "00:00") {
+              if (!dayKey) return;
+              const existing = midnightByDay.get(dayKey);
+              if (!existing) {
+                midnightByDay.set(dayKey, entry);
+                return;
+              }
+              if (parseAutosaveCreatedAt(entry) >= parseAutosaveCreatedAt(existing)) {
+                midnightByDay.set(dayKey, entry);
+              }
+              return;
+            }
+
+            if (kind === "scheduled" && slotId) {
+              if (!dayKey) return;
+              if (dayKey < intradayCutoff || dayKey > todayKey) return;
+              const key = `${slotId}|${dayKey}`;
+              const existing = intradayByKey.get(key);
+              if (!existing) {
+                intradayByKey.set(key, entry);
+                return;
+              }
+              if (parseAutosaveCreatedAt(entry) >= parseAutosaveCreatedAt(existing)) {
+                intradayByKey.set(key, entry);
+              }
+              return;
+            }
+
+            other.push(entry);
+          });
+
+          const keptMidnightDays = Array.from(midnightByDay.keys())
+            .sort((left, right) => right.localeCompare(left))
+            .slice(0, AUTOSAVE_MIDNIGHT_KEEP_DAYS);
+          const keptMidnight = keptMidnightDays.map((dayKey) => midnightByDay.get(dayKey)).filter(Boolean);
+
+          const keptIntraday = Array.from(intradayByKey.values())
+            .sort((left, right) => parseAutosaveCreatedAt(right) - parseAutosaveCreatedAt(left));
+
+          const keptOther = other
+            .sort((left, right) => parseAutosaveCreatedAt(right) - parseAutosaveCreatedAt(left))
+            .slice(0, AUTOSAVE_OTHER_KEEP_MAX);
+
+          const combined = [...keptMidnight, ...keptIntraday, ...keptOther];
+          const seen = new Set();
+          const unique = [];
+          combined.forEach((entry) => {
+            const id = String(entry?.id || "");
+            if (!id) return;
+            if (seen.has(id)) return;
+            seen.add(id);
+            unique.push(entry);
+          });
+
+          return unique.sort((left, right) => parseAutosaveCreatedAt(right) - parseAutosaveCreatedAt(left));
+        };
+
         const buildBackupPayload = () => {
           const customers = readJson(STORAGE_KEYS.customers, []);
           const sports = readJson(STORAGE_KEYS.sports, []);
           const tasks = readJson(STORAGE_KEYS.tasks, []);
           const appointments = readJson(STORAGE_KEYS.appointments, []);
+          const billingDocuments = readJson(STORAGE_KEYS.billingDocuments, []);
+          const billingPayments = readJson(STORAGE_KEYS.billingPayments, []);
           const leftModeRaw = (() => {
             try { return window.localStorage.getItem(STORAGE_KEYS.leftMode) || ""; } catch { return ""; }
           })();
@@ -212,18 +319,30 @@
           const userEmail = (() => {
             try { return window.localStorage.getItem(STORAGE_KEYS.userEmail) || ""; } catch { return ""; }
           })();
+          const brandingSettings = (() => {
+            try { return window.CalApptBranding?.readSettings?.() || null; } catch { return null; }
+          })();
+          const businessTemplateSelected = (() => {
+            try { return window.localStorage.getItem(STORAGE_KEYS.businessTemplateSelected) || ""; } catch { return ""; }
+          })();
+          const customBusinessTemplates = readJson(STORAGE_KEYS.customBusinessTemplates, []);
 
           return {
-            version: 2,
+            version: 4,
             exportedAt: new Date().toISOString(),
             visibleWeekStart: formatDateKey(getStartOfWeek(new Date())),
             leftPanelMode: leftModeRaw === "tasks" ? "tasks" : "customers",
             weatherCity,
             userEmail,
+            brandingSettings,
+            businessTemplateSelected,
+            customBusinessTemplates: Array.isArray(customBusinessTemplates) ? customBusinessTemplates : [],
             customers: Array.isArray(customers) ? customers : [],
             sports: Array.isArray(sports) ? sports : [],
             tasks: Array.isArray(tasks) ? tasks : [],
-            appointments: Array.isArray(appointments) ? appointments : []
+            appointments: Array.isArray(appointments) ? appointments : [],
+            billingDocuments: Array.isArray(billingDocuments) ? billingDocuments : [],
+            billingPayments: Array.isArray(billingPayments) ? billingPayments : []
           };
         };
 
@@ -245,6 +364,27 @@
           writeJson(STORAGE_KEYS.sports, Array.isArray(payload.sports) ? payload.sports : []);
           writeJson(STORAGE_KEYS.tasks, Array.isArray(payload.tasks) ? payload.tasks : []);
           writeJson(STORAGE_KEYS.appointments, Array.isArray(payload.appointments) ? payload.appointments : []);
+          if (payload.brandingSettings) {
+            try { window.CalApptBranding?.writeSettings?.(payload.brandingSettings); } catch {}
+          }
+          if (typeof payload.businessTemplateSelected === "string") {
+            try {
+              if (payload.businessTemplateSelected) {
+                window.localStorage.setItem(STORAGE_KEYS.businessTemplateSelected, payload.businessTemplateSelected);
+              } else {
+                window.localStorage.removeItem(STORAGE_KEYS.businessTemplateSelected);
+              }
+            } catch {}
+          }
+          if (Array.isArray(payload.customBusinessTemplates)) {
+            writeJson(STORAGE_KEYS.customBusinessTemplates, payload.customBusinessTemplates);
+          }
+          if (Array.isArray(payload.billingDocuments)) {
+            writeJson(STORAGE_KEYS.billingDocuments, payload.billingDocuments);
+          }
+          if (Array.isArray(payload.billingPayments)) {
+            writeJson(STORAGE_KEYS.billingPayments, payload.billingPayments);
+          }
           try { window.localStorage.setItem(STORAGE_KEYS.leftMode, payload.leftPanelMode === "tasks" ? "tasks" : "customers"); } catch {}
           try { window.localStorage.setItem(STORAGE_KEYS.weatherCity, typeof payload.weatherCity === "string" ? payload.weatherCity : ""); } catch {}
           try { window.localStorage.setItem(STORAGE_KEYS.userEmail, typeof payload.userEmail === "string" ? payload.userEmail : ""); } catch {}
@@ -333,9 +473,10 @@
           backups.unshift({
             id: `manual-${Date.now()}`,
             createdAt: new Date().toISOString(),
+            kind: "manual",
             payload: buildBackupPayload()
           });
-          writeAutoBackups(backups.slice(0, 12));
+          writeAutoBackups(pruneAutoBackups(backups));
           setStatus("Snapshot saved.");
           render();
         });
@@ -351,7 +492,14 @@
         clearAllBtn?.addEventListener("click", () => {
           const ok = window.confirm("Clear ALL app data on this device? This cannot be undone.");
           if (!ok) return;
-          Object.values(STORAGE_KEYS).forEach((key) => {
+          const keysToRemove = [];
+          for (let i = 0; i < window.localStorage.length; i += 1) {
+            const key = window.localStorage.key(i);
+            if (!key || typeof key !== "string") continue;
+            if (!key.startsWith(CALAPPT_STORAGE_PREFIX)) continue;
+            keysToRemove.push(key);
+          }
+          keysToRemove.forEach((key) => {
             try { window.localStorage.removeItem(key); } catch {}
           });
           try { window.localStorage.setItem(DEMO_KEYS.disabled, "true"); } catch {}

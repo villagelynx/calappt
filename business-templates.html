@@ -560,18 +560,41 @@
           } catch {}
         };
 
+        const createId = (prefix) => `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+        const readServiceTypes = () => {
+          try {
+            const raw = window.localStorage.getItem(STORAGE_KEYS.sports);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+          } catch {
+            return [];
+          }
+        };
+
+        const normalizeServiceType = (entry, index = 0) => {
+          const name = typeof entry?.name === "string" ? entry.name.trim() : "";
+          if (!name) return null;
+          const id = typeof entry?.id === "string" && entry.id.trim() ? entry.id.trim() : createId("sport");
+          const iconKey = ICON_KEYS.includes(entry?.iconKey) ? entry.iconKey : ICON_KEYS[index % ICON_KEYS.length];
+          const color = String(entry?.color || SERVICE_COLOR_PALETTE[index % SERVICE_COLOR_PALETTE.length] || "#49dcb1");
+          return { ...entry, id, name, iconKey, color };
+        };
+
         const writeServiceTypes = (services) => {
-          const safeList = (Array.isArray(services) ? services : [])
-            .filter((entry) => entry && typeof entry.name === "string" && entry.name.trim())
-            .map((entry, index) => ({
-              id: `svc_${index + 1}`,
-              name: String(entry.name || "").trim(),
-              iconKey: ICON_KEYS.includes(entry.iconKey) ? entry.iconKey : "tennis",
-              color: String(entry.color || "#49dcb1")
-            }));
+          const existing = readServiceTypes()
+            .map((entry, index) => normalizeServiceType(entry, index))
+            .filter(Boolean);
+          const existingNames = new Set(existing.map((entry) => entry.name.toLowerCase()));
+
+          const additions = (Array.isArray(services) ? services : [])
+            .map((entry, index) => normalizeServiceType({ ...entry, id: "" }, index))
+            .filter(Boolean)
+            .filter((entry) => !existingNames.has(entry.name.toLowerCase()));
 
           try {
-            window.localStorage.setItem(STORAGE_KEYS.sports, JSON.stringify(safeList));
+            const nextList = [...existing, ...additions];
+            window.localStorage.setItem(STORAGE_KEYS.sports, JSON.stringify(nextList));
             return true;
           } catch {
             window.alert("Storage is full or unavailable on this device. Export a backup first, then clear old data.");
@@ -767,7 +790,7 @@
           const template = activeTemplateId ? getTemplateById(activeTemplateId) : null;
           if (!template) return;
           const label = template.label || "this template";
-          const shouldApply = window.confirm(`Apply ${label} service types? This will replace your current service types list.`);
+          const shouldApply = window.confirm(`Apply ${label} service types?\n\nThis adds missing service types and keeps your existing list (nothing is deleted).`);
           if (!shouldApply) return;
           const ok = writeServiceTypes(template.services || []);
           if (ok) {

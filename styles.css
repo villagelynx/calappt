@@ -521,6 +521,26 @@ body.page-receivables .receivables-reminder:hover {
     border-bottom: 1px solid rgba(15, 23, 42, 0.08);
   }
 
+  body.page-home.is-month-view .home-topbar {
+    border-bottom: 2px solid rgba(22, 52, 94, 0.14);
+  }
+
+  body.page-home.is-week-view .home-topbar {
+    border-bottom: 2px solid rgba(22, 52, 94, 0.14);
+  }
+
+  body.page-home.is-day-view .home-topbar {
+    border-bottom: 2px solid rgba(22, 52, 94, 0.14);
+  }
+
+  body.page-home.is-agenda-view .home-topbar {
+    border-bottom: 2px solid rgba(22, 52, 94, 0.14);
+  }
+
+  body.page-home.is-month-view .month-view-nav {
+    display: none;
+  }
+
   body.page-home .home-desktop-topline {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
@@ -623,6 +643,64 @@ body.page-receivables .receivables-reminder:hover {
     gap: 10px;
     min-width: 0;
     justify-self: center;
+  }
+
+  body.page-home .home-topline-right {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    min-width: 0;
+    justify-self: end;
+  }
+
+  body.page-home .home-setup-summary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    max-width: 360px;
+  }
+
+  body.page-home .home-setup-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 0 10px;
+    border-radius: 10px;
+    background: rgba(0, 0, 0, 0.02);
+    border: 1px solid rgba(22, 52, 94, 0.14);
+    color: rgba(18, 38, 66, 0.86);
+    font-size: 0.78rem;
+    font-weight: 800;
+    white-space: nowrap;
+    text-decoration: none;
+  }
+
+  body.page-home .home-setup-chip:visited {
+    color: rgba(18, 38, 66, 0.86);
+  }
+
+  body.page-home .home-setup-chip:hover {
+    background: rgba(0, 0, 0, 0.04);
+  }
+
+  body.page-home .home-setup-chip:focus-visible {
+    outline: 2px solid rgba(0, 122, 255, 0.45);
+    outline-offset: 3px;
+  }
+
+  body.page-home .home-setup-key {
+    color: rgba(18, 38, 66, 0.62);
+    font-weight: 800;
+  }
+
+  body.page-home .home-setup-value {
+    max-width: 170px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   body.page-home .home-nav-button {
@@ -993,12 +1071,6 @@ body.page-receivables .receivables-reminder:hover {
     outline-offset: 2px;
   }
 
-  body.page-home .home-mobile-employee-select .home-mobile-select {
-    font-size: 1.02rem;
-    padding: 6px 36px 6px 10px;
-    max-width: 168px;
-  }
-
   body.page-home .topbar-menu-button {
     width: 44px;
     height: 44px;
@@ -1276,11 +1348,6 @@ body.page-receivables .receivables-reminder:hover {
     border-right-color: rgba(60, 60, 67, 0.18);
     box-shadow: none;
     background: transparent;
-  }
-
-  body.page-home .calendar-grid.is-mobile-day-view .schedule-day.is-today {
-    background: transparent;
-    box-shadow: none;
   }
 
   body.page-home .month-cell.is-today {
@@ -1857,7 +1924,7 @@ body.page-customers .customer-nav-add {
 
 .customer-panel .panel-head {
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .panel-switch {
@@ -2007,9 +2074,8 @@ body.page-customers .customer-nav-add {
   margin: 16px 0 18px;
 }
 
-body.page-customers .customer-toolbar-toprow {
-  display: flex;
-  justify-content: flex-end;
+body.page-customers .customer-toolbar {
+  margin: 10px 0 12px;
 }
 
 body.page-customers .add-customer-icon-button {
@@ -2023,12 +2089,29 @@ body.page-customers .add-customer-icon-button:hover {
   filter: brightness(1.03);
 }
 
+body.page-customers .customer-count-chip {
+  display: none;
+}
+
 .customer-bulk-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
+}
+
+.customer-bulk-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.customer-count-chip {
+  min-height: 34px;
 }
 
 .customer-bulk-select {
@@ -2430,6 +2513,53 @@ body.page-setup .desktop-customer-actions {
 .more-links .ghost-button {
   width: 100%;
   justify-content: flex-start;
+}
+
+.more-setup-summary {
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(22, 52, 94, 0.14);
+  background: rgba(0, 0, 0, 0.02);
+  display: grid;
+  gap: 8px;
+}
+
+.more-setup-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+  text-decoration: none;
+  border-radius: 12px;
+  padding: 8px 10px;
+}
+
+.more-setup-row:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.more-setup-row:focus-visible {
+  outline: 2px solid rgba(0, 122, 255, 0.45);
+  outline-offset: 3px;
+}
+
+.more-setup-key {
+  font-size: 0.75rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(18, 38, 66, 0.62);
+  white-space: nowrap;
+}
+
+.more-setup-value {
+  font-size: 0.9rem;
+  font-weight: 900;
+  color: rgba(18, 38, 66, 0.92);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60vw;
 }
 
 .template-list {
@@ -3193,24 +3323,33 @@ body.page-customers .customer-card[data-customer-profile-id] {
 }
 
 .agenda-board-header {
-  display: grid;
-  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  display: flex;
   align-items: center;
+  justify-content: center;
   gap: 10px;
 }
 
 .agenda-week-nav {
   width: 44px;
   height: 44px;
-  border-radius: 999px;
-  border: 1px solid rgba(22, 52, 94, 0.14);
-  background: rgba(255, 255, 255, 0.62);
+  border-radius: 0;
+  border: 0;
+  background: transparent;
   color: rgba(19, 50, 88, 0.88);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   padding: 0;
+}
+
+.agenda-week-nav:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.agenda-week-nav:active {
+  background: rgba(0, 0, 0, 0.07);
+  transform: translateY(0.5px);
 }
 
 .agenda-week-nav svg {
@@ -3223,15 +3362,11 @@ body.page-customers .customer-card[data-customer-profile-id] {
   outline-offset: 2px;
 }
 
-.agenda-week-nav:active {
-  transform: translateY(0.5px);
-}
-
 .agenda-board-title {
   margin: 0;
   padding: 0 2px;
   font-family: "Space Grotesk", "Trebuchet MS", sans-serif;
-  font-size: 1.28rem;
+  font-size: 1.14rem;
   font-weight: 900;
   letter-spacing: -0.02em;
   color: rgba(19, 50, 88, 0.92);
@@ -3830,69 +3965,6 @@ body.page-customers .customer-card[data-customer-profile-id] {
   border-color: rgba(255, 212, 0, 0.52);
 }
 
-.schedule-employee-head {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 74px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  background: rgba(73, 220, 177, 0.14);
-  border: 1px solid rgba(22, 52, 94, 0.08);
-  min-width: 0;
-}
-
-.schedule-employee-head.is-placeholder {
-  justify-content: center;
-  background: rgba(143, 212, 255, 0.08);
-  border-style: dashed;
-}
-
-.schedule-employee-placeholder {
-  font-size: 0.76rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.schedule-employee-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  flex: 0 0 10px;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.45);
-}
-
-.schedule-employee-name {
-  font-family: "Space Grotesk", "Trebuchet MS", sans-serif;
-  font-size: 0.9rem;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  color: var(--text);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.schedule-employee-hours {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  min-height: 18px;
-  padding: 0 8px;
-  border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  color: rgba(18, 38, 66, 0.72);
-  background: rgba(255, 255, 255, 0.6);
-  border: 1px solid rgba(22, 52, 94, 0.1);
-}
-
 .schedule-weather {
   grid-area: weather;
   display: flex;
@@ -4365,56 +4437,11 @@ a.weather-placeholder:hover {
     border-right: 1px solid rgba(22, 52, 94, 0.08);
   }
 
-  body.page-home .company-schedule-board .schedule-employee-head {
-    position: relative;
-    justify-content: center;
-    gap: 8px;
-    padding: 10px 10px 8px;
-    border-radius: 0;
-    background: transparent;
-    border: 0;
-    border-left: 1px solid rgba(22, 52, 94, 0.08);
-  }
-
-  body.page-home .company-schedule-board .schedule-employee-head.is-placeholder {
-    background: rgba(143, 212, 255, 0.08);
-    border-left: 1px dashed rgba(22, 52, 94, 0.16);
-    border-right: 1px dashed rgba(22, 52, 94, 0.16);
-  }
-
-  body.page-home .company-schedule-board .schedule-employee-head.is-placeholder .schedule-employee-placeholder {
-    color: rgba(18, 38, 66, 0.52);
-  }
-
-  body.page-home .company-schedule-board .schedule-employee-head:last-child {
-    border-right: 1px solid rgba(22, 52, 94, 0.08);
-  }
-
-  body.page-home .company-schedule-board .schedule-employee-dot {
-    box-shadow: none;
-  }
-
-  body.page-home .company-schedule-board .schedule-employee-hours {
-    padding: 0;
-    min-height: 0;
-    border-radius: 0;
-    background: transparent;
-    border: 0;
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--soft);
-  }
-
   body.page-home .schedule-day {
     border-radius: 0;
     background: transparent;
     border: 0;
     border-left: 1px solid rgba(22, 52, 94, 0.08);
-  }
-
-  body.page-home .company-schedule-board .schedule-day.is-placeholder {
-    background: rgba(255, 255, 255, 0.26);
-    border-left: 1px dashed rgba(22, 52, 94, 0.16);
   }
 
   body.page-home .schedule-day:last-child {
@@ -4426,6 +4453,29 @@ a.weather-placeholder:hover {
     background:
       linear-gradient(180deg, rgba(255, 212, 0, 0.12), transparent 28%),
       rgba(255, 249, 225, 0.74);
+  }
+
+  /* Desktop Day view: keep Today background white (no yellow highlight). */
+  body.page-home .calendar-grid.is-mobile-day-view .time-rail,
+  body.page-home .calendar-grid.is-mobile-day-view .schedule-day {
+    border-top: 2px solid rgba(22, 52, 94, 0.14);
+  }
+
+  body.page-home .calendar-grid.is-mobile-day-view .time-rail .time-label:first-child span {
+    transform: translateY(0.1rem);
+  }
+
+  body.page-home .calendar-grid.is-mobile-day-view .schedule-day.is-today {
+    background: #fff;
+    box-shadow: none;
+  }
+
+  body.page-home .calendar-grid.is-mobile-day-view .schedule-day.is-today .time-slot:hover {
+    background: rgba(143, 212, 255, 0.1);
+  }
+
+  body.page-home .calendar-grid.is-mobile-day-view .schedule-day.is-today .time-slot.is-drop-target {
+    background: rgba(143, 212, 255, 0.22);
   }
 
   body.page-home .time-rail,
@@ -4509,183 +4559,6 @@ a.weather-placeholder:hover {
   position: absolute;
   inset: 0;
   pointer-events: none;
-}
-
-.company-week-board {
-  display: grid;
-  min-width: 0;
-  border-radius: 18px;
-  overflow: hidden;
-  border: 1px solid rgba(22, 52, 94, 0.09);
-  background: rgba(255, 255, 255, 0.56);
-}
-
-.company-week-header,
-.company-week-row {
-  display: grid;
-  grid-template-columns: 172px repeat(7, minmax(118px, 1fr));
-}
-
-.company-week-header {
-  background: rgba(143, 212, 255, 0.16);
-  border-bottom: 1px solid rgba(22, 52, 94, 0.08);
-}
-
-.company-week-corner,
-.company-week-day-head,
-.company-week-employee,
-.company-week-cell {
-  padding: 10px 12px;
-  border-right: 1px solid rgba(22, 52, 94, 0.08);
-  min-width: 0;
-}
-
-.company-week-day-head:last-child,
-.company-week-cell:last-child {
-  border-right: 0;
-}
-
-.company-week-row {
-  border-bottom: 1px solid rgba(22, 52, 94, 0.08);
-}
-
-.company-week-row:last-child {
-  border-bottom: 0;
-}
-
-.company-week-corner {
-  font-size: 0.72rem;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-
-.company-week-day-name {
-  display: block;
-  font-family: "Space Grotesk", "Trebuchet MS", sans-serif;
-  font-weight: 900;
-  color: var(--text);
-  line-height: 1.05;
-}
-
-.company-week-day-meta {
-  display: block;
-  font-size: 0.78rem;
-  font-weight: 800;
-  color: var(--soft);
-  margin-top: 4px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.company-week-employee {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: rgba(255, 255, 255, 0.34);
-}
-
-.company-week-employee-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  flex: 0 0 10px;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.5);
-}
-
-.company-week-employee-name {
-  font-weight: 900;
-  color: rgba(18, 38, 66, 0.92);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.company-week-employee-hours {
-  margin-left: auto;
-  font-size: 0.72rem;
-  font-weight: 900;
-  color: var(--soft);
-  white-space: nowrap;
-}
-
-.company-week-cell {
-  appearance: none;
-  -webkit-appearance: none;
-  border: 0;
-  border-right: 1px solid rgba(22, 52, 94, 0.08);
-  font: inherit;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
-  background: rgba(255, 255, 255, 0.4);
-  min-height: 84px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  justify-content: flex-start;
-}
-
-.company-week-cell:hover {
-  background: rgba(143, 212, 255, 0.12);
-}
-
-.company-week-cell:focus-visible {
-  outline: 2px solid rgba(47, 121, 184, 0.5);
-  outline-offset: -2px;
-}
-
-.company-week-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 6px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(22, 52, 94, 0.08);
-  box-shadow: 0 10px 18px rgba(18, 38, 66, 0.08);
-}
-
-.company-week-item-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  flex: 0 0 8px;
-}
-
-.company-week-item-time {
-  font-size: 0.72rem;
-  font-weight: 900;
-  color: rgba(18, 38, 66, 0.88);
-  white-space: nowrap;
-}
-
-.company-week-item-name {
-  font-size: 0.78rem;
-  font-weight: 800;
-  color: rgba(18, 38, 66, 0.92);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.company-week-more {
-  font-size: 0.72rem;
-  font-weight: 900;
-  color: var(--soft);
-  margin-top: 2px;
-}
-
-.company-week-empty {
-  margin: auto;
-  font-size: 1.8rem;
-  font-weight: 900;
-  line-height: 1;
-  color: rgba(18, 38, 66, 0.24);
 }
 
 .timeline-appointment {
