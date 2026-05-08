@@ -319,6 +319,16 @@
           return "scheduled";
         }
 
+        function normalizeEntryType(value) {
+          const normalized = String(value || "").toLowerCase();
+          if (normalized === "task") return "task";
+          return "customer";
+        }
+
+        function isCustomerAppointment(appointment) {
+          return normalizeEntryType(appointment?.entryType) === "customer";
+        }
+
         function isAppointmentBillableByStatus(appointment) {
           const status = normalizeAppointmentStatus(appointment?.status);
           return status !== "canceled" && status !== "refunded";
@@ -396,7 +406,7 @@
           if (elements.monthLabel) elements.monthLabel.textContent = formatMonthYear(visibleMonthStart);
 
           const monthAppointments = appointments
-            .filter((appointment) => appointment?.entryType === "customer")
+            .filter(isCustomerAppointment)
             .filter(isAppointmentBillableByStatus)
             .filter((appointment) => appointment?.dateKey >= startKey && appointment?.dateKey <= endKey)
             .slice()
@@ -431,7 +441,7 @@
           const year = visibleMonthStart.getFullYear();
           const ytdStartKey = `${year}-01-01`;
           const ytdBilled = appointments
-            .filter((appointment) => appointment?.entryType === "customer")
+            .filter(isCustomerAppointment)
             .filter(isAppointmentBillableByStatus)
             .filter(matchesEmployeeFilter)
             .filter((appointment) => appointment?.dateKey >= ytdStartKey && appointment?.dateKey <= endKey)
@@ -558,7 +568,7 @@
           const index = appointments.findIndex((entry) => entry?.id === appointmentId);
           if (index === -1) return;
           const appointment = appointments[index];
-          if (!appointment || appointment.entryType !== "customer") return;
+          if (!appointment || !isCustomerAppointment(appointment)) return;
 
           const billingData = getBillingData();
           if (!billingData.billing) {

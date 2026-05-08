@@ -146,6 +146,16 @@
           return "scheduled";
         }
 
+        function normalizeEntryType(value) {
+          const normalized = String(value || "").toLowerCase();
+          if (normalized === "task") return "task";
+          return "customer";
+        }
+
+        function isCustomerAppointment(appointment) {
+          return normalizeEntryType(appointment?.entryType) === "customer";
+        }
+
         function isAppointmentBillableByStatus(appointment) {
           const status = normalizeAppointmentStatus(appointment?.status);
           return status !== "canceled" && status !== "refunded";
@@ -233,7 +243,7 @@
           };
 
           const totals = readAppointments()
-            .filter((appointment) => appointment?.entryType === "customer")
+            .filter(isCustomerAppointment)
             .filter(isAppointmentBillableByStatus)
             .filter((appointment) => appointment?.dateKey >= startKey && appointment?.dateKey <= endKey)
             .reduce((acc, appointment) => {

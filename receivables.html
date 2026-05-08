@@ -311,6 +311,16 @@
           return "scheduled";
         }
 
+        function normalizeEntryType(value) {
+          const normalized = String(value || "").toLowerCase();
+          if (normalized === "task") return "task";
+          return "customer";
+        }
+
+        function isCustomerAppointment(appointment) {
+          return normalizeEntryType(appointment?.entryType) === "customer";
+        }
+
         function getAppointmentStatusLabel(status) {
           const normalized = normalizeAppointmentStatus(status);
           if (normalized === "no_show") return "No-show";
@@ -419,7 +429,7 @@
           const index = appointments.findIndex((entry) => entry?.id === appointmentId);
           if (index === -1) return;
           const appointment = appointments[index];
-          if (!appointment || appointment.entryType !== "customer") return;
+          if (!appointment || !isCustomerAppointment(appointment)) return;
 
           const billingData = getBillingData();
           if (!billingData.billing) {
@@ -600,7 +610,7 @@
 
           const now = new Date();
           const unpaidAppointments = appointments
-            .filter((appointment) => appointment?.entryType === "customer")
+            .filter(isCustomerAppointment)
             .filter(isAppointmentBillableByStatus)
             .map((appointment) => {
               const doc = getDocForAppointment(appointment);

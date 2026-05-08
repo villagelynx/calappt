@@ -199,6 +199,16 @@
           return "scheduled";
         }
 
+        function normalizeEntryType(value) {
+          const normalized = String(value || "").toLowerCase();
+          if (normalized === "task") return "task";
+          return "customer";
+        }
+
+        function isCustomerAppointment(appointment) {
+          return normalizeEntryType(appointment?.entryType) === "customer";
+        }
+
         function getAppointmentStatusLabel(status) {
           const normalized = normalizeAppointmentStatus(status);
           if (normalized === "no_show") return "No-show";
@@ -352,7 +362,7 @@
           if (elements.detailsTitle) elements.detailsTitle.textContent = `Sessions - ${formatMonthYear(visibleMonthStart)}`;
 
           const monthAppointments = appointments
-            .filter((appointment) => appointment?.entryType === "customer")
+            .filter(isCustomerAppointment)
             .filter(isAppointmentBillableByStatus)
             .filter((appointment) => appointment?.dateKey >= startKey && appointment?.dateKey <= endKey)
             .slice()

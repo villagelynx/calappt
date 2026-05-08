@@ -200,7 +200,9 @@
     let paymentsChanged = false;
 
     const nextAppointments = appointments.map((appt) => {
-      if (!appt || appt.entryType !== "customer") return appt;
+      if (!appt) return appt;
+      const entryType = String(appt.entryType || "customer").toLowerCase();
+      if (entryType !== "customer") return appt;
       const apptStatus = String(appt.status || "").toLowerCase();
       const appointmentIsBillable = apptStatus !== "canceled" && apptStatus !== "refunded";
       const amountCents = normalizeAmountCents(appt.amountCents);
@@ -316,7 +318,9 @@
 
     let changed = false;
     const nextAppointments = appointments.map((appt) => {
-      if (!appt || appt.entryType !== "customer") return appt;
+      if (!appt) return appt;
+      const entryType = String(appt.entryType || "customer").toLowerCase();
+      if (entryType !== "customer") return appt;
       const linkedId = String(appt.billingDocumentId || appt.billingDocId || appt.invoiceId || "").trim();
       const doc = (linkedId ? docsById.get(linkedId) : null) || docsBySource.get(`appointment:${appt.id}`) || null;
       if (!doc) return appt;
