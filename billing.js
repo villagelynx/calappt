@@ -33,8 +33,24 @@
     }
   }
 
+  function notifyPersistentDataChanged(key) {
+    try {
+      window.CalApptSync?.syncLocalKey?.(key);
+    } catch {}
+
+    try {
+      window.dispatchEvent(new CustomEvent("calappt:local-data-changed", {
+        detail: { key }
+      }));
+    } catch {}
+  }
+
   function writeJson(key, value) {
-    return safeLocalStorageSet(key, JSON.stringify(value));
+    const didWrite = safeLocalStorageSet(key, JSON.stringify(value));
+    if (didWrite) {
+      notifyPersistentDataChanged(key);
+    }
+    return didWrite;
   }
 
   function createId(prefix) {

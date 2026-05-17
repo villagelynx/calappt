@@ -20,6 +20,12 @@
   const DEMO_KEYS = {
     disabled: "coach_appointment_calendar_demo_disabled"
   };
+  const SCHEDULE_STORAGE_SYNC_KEYS = new Set([
+    STORAGE_KEYS.customers,
+    STORAGE_KEYS.sports,
+    STORAGE_KEYS.tasks,
+    STORAGE_KEYS.appointments
+  ]);
 
   const BRANDING = window.CalApptBranding || null;
   const BRAND_SETTINGS = (() => {
@@ -451,8 +457,9 @@
     elements.calendarGrid?.addEventListener("click", handleCalendarClick);
     document.addEventListener("keydown", handleGlobalKeydown);
     document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("pageshow", handleSportsSync);
-    window.addEventListener("storage", handleSportsStorageSync);
+    window.addEventListener("pageshow", handleScheduleStorageSync);
+    window.addEventListener("storage", handleScheduleStorageEvent);
+    window.addEventListener("calappt:remote-sync", handleScheduleStorageEvent);
     window.addEventListener("pagehide", () => runAutoBackup({ force: true }));
     if (typeof mobileMediaQuery.addEventListener === "function") {
       mobileMediaQuery.addEventListener("change", handleMobileViewportChange);
@@ -4838,6 +4845,7 @@
     if (document.visibilityState !== "visible") return;
     runDueScheduledAutosaves();
     scheduleNextScheduledAutosave();
+    syncScheduleStateFromStorage();
     renderSetupSummary();
     syncWeatherCityFromStorage();
     updateNowIndicator();
@@ -4852,16 +4860,28 @@
     refreshWeather();
   }
 
-  function handleSportsSync() {
+  function syncScheduleStateFromStorage() {
+    customers = readCustomers();
     sports = readSports();
+    tasks = readTasks();
+    appointments = readAppointments();
     renderSports();
     renderCustomers();
+    renderDesktopCustomerList();
+    renderTasks();
+    renderLeftPanel();
+    renderMobileDayBar();
     renderCalendar();
   }
 
-  function handleSportsStorageSync(event) {
-    if (event.key && event.key !== STORAGE_KEYS.sports) return;
-    handleSportsSync();
+  function handleScheduleStorageSync() {
+    syncScheduleStateFromStorage();
+  }
+
+  function handleScheduleStorageEvent(event) {
+    const key = event?.key || event?.detail?.key || "";
+    if (key && !SCHEDULE_STORAGE_SYNC_KEYS.has(key)) return;
+    syncScheduleStateFromStorage();
   }
 
   function clearDropTargets() {
@@ -5185,27 +5205,43 @@
     }
   }
 
+  function notifyPersistentDataChanged(storageKey) {
+    try {
+      window.CalApptSync?.syncLocalKey?.(storageKey);
+    } catch {}
+
+    try {
+      window.dispatchEvent(new CustomEvent("calappt:local-data-changed", {
+        detail: { key: storageKey }
+      }));
+    } catch {}
+  }
+
   function writeCustomers() {
     if (safeLocalStorageSet(STORAGE_KEYS.customers, JSON.stringify(customers))) {
       scheduleAutoBackup();
+      notifyPersistentDataChanged(STORAGE_KEYS.customers);
     }
   }
 
   function writeSports() {
     if (safeLocalStorageSet(STORAGE_KEYS.sports, JSON.stringify(sports))) {
       scheduleAutoBackup();
+      notifyPersistentDataChanged(STORAGE_KEYS.sports);
     }
   }
 
   function writeTasks() {
     if (safeLocalStorageSet(STORAGE_KEYS.tasks, JSON.stringify(tasks))) {
       scheduleAutoBackup();
+      notifyPersistentDataChanged(STORAGE_KEYS.tasks);
     }
   }
 
   function writeAppointments() {
     if (safeLocalStorageSet(STORAGE_KEYS.appointments, JSON.stringify(appointments))) {
       scheduleAutoBackup();
+      notifyPersistentDataChanged(STORAGE_KEYS.appointments);
     }
   }
 
