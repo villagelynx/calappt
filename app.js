@@ -20,6 +20,12 @@
   const DEMO_KEYS = {
     disabled: "coach_appointment_calendar_demo_disabled"
   };
+  const SCHEDULE_STORAGE_SYNC_KEYS = new Set([
+    STORAGE_KEYS.customers,
+    STORAGE_KEYS.sports,
+    STORAGE_KEYS.tasks,
+    STORAGE_KEYS.appointments
+  ]);
 
   const BRANDING = window.CalApptBranding || null;
   const BRAND_SETTINGS = (() => {
@@ -451,8 +457,8 @@
     elements.calendarGrid?.addEventListener("click", handleCalendarClick);
     document.addEventListener("keydown", handleGlobalKeydown);
     document.addEventListener("visibilitychange", handleVisibilityChange);
-    window.addEventListener("pageshow", handleSportsSync);
-    window.addEventListener("storage", handleSportsStorageSync);
+    window.addEventListener("pageshow", handleScheduleStorageSync);
+    window.addEventListener("storage", handleScheduleStorageEvent);
     window.addEventListener("pagehide", () => runAutoBackup({ force: true }));
     if (typeof mobileMediaQuery.addEventListener === "function") {
       mobileMediaQuery.addEventListener("change", handleMobileViewportChange);
@@ -4838,6 +4844,7 @@
     if (document.visibilityState !== "visible") return;
     runDueScheduledAutosaves();
     scheduleNextScheduledAutosave();
+    syncScheduleStateFromStorage();
     renderSetupSummary();
     syncWeatherCityFromStorage();
     updateNowIndicator();
@@ -4852,16 +4859,27 @@
     refreshWeather();
   }
 
-  function handleSportsSync() {
+  function syncScheduleStateFromStorage() {
+    customers = readCustomers();
     sports = readSports();
+    tasks = readTasks();
+    appointments = readAppointments();
     renderSports();
     renderCustomers();
+    renderDesktopCustomerList();
+    renderTasks();
+    renderLeftPanel();
+    renderMobileDayBar();
     renderCalendar();
   }
 
-  function handleSportsStorageSync(event) {
-    if (event.key && event.key !== STORAGE_KEYS.sports) return;
-    handleSportsSync();
+  function handleScheduleStorageSync() {
+    syncScheduleStateFromStorage();
+  }
+
+  function handleScheduleStorageEvent(event) {
+    if (event.key && !SCHEDULE_STORAGE_SYNC_KEYS.has(event.key)) return;
+    syncScheduleStateFromStorage();
   }
 
   function clearDropTargets() {
