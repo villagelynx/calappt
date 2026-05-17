@@ -459,6 +459,7 @@
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("pageshow", handleScheduleStorageSync);
     window.addEventListener("storage", handleScheduleStorageEvent);
+    window.addEventListener("calappt:remote-sync", handleScheduleStorageEvent);
     window.addEventListener("pagehide", () => runAutoBackup({ force: true }));
     if (typeof mobileMediaQuery.addEventListener === "function") {
       mobileMediaQuery.addEventListener("change", handleMobileViewportChange);
@@ -4878,7 +4879,8 @@
   }
 
   function handleScheduleStorageEvent(event) {
-    if (event.key && !SCHEDULE_STORAGE_SYNC_KEYS.has(event.key)) return;
+    const key = event?.key || event?.detail?.key || "";
+    if (key && !SCHEDULE_STORAGE_SYNC_KEYS.has(key)) return;
     syncScheduleStateFromStorage();
   }
 
@@ -5203,27 +5205,43 @@
     }
   }
 
+  function notifyPersistentDataChanged(storageKey) {
+    try {
+      window.CalApptSync?.syncLocalKey?.(storageKey);
+    } catch {}
+
+    try {
+      window.dispatchEvent(new CustomEvent("calappt:local-data-changed", {
+        detail: { key: storageKey }
+      }));
+    } catch {}
+  }
+
   function writeCustomers() {
     if (safeLocalStorageSet(STORAGE_KEYS.customers, JSON.stringify(customers))) {
       scheduleAutoBackup();
+      notifyPersistentDataChanged(STORAGE_KEYS.customers);
     }
   }
 
   function writeSports() {
     if (safeLocalStorageSet(STORAGE_KEYS.sports, JSON.stringify(sports))) {
       scheduleAutoBackup();
+      notifyPersistentDataChanged(STORAGE_KEYS.sports);
     }
   }
 
   function writeTasks() {
     if (safeLocalStorageSet(STORAGE_KEYS.tasks, JSON.stringify(tasks))) {
       scheduleAutoBackup();
+      notifyPersistentDataChanged(STORAGE_KEYS.tasks);
     }
   }
 
   function writeAppointments() {
     if (safeLocalStorageSet(STORAGE_KEYS.appointments, JSON.stringify(appointments))) {
       scheduleAutoBackup();
+      notifyPersistentDataChanged(STORAGE_KEYS.appointments);
     }
   }
 
