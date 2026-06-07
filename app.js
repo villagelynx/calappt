@@ -1,24 +1,148 @@
 ﻿(function () {
+  function readStoragePrefix() {
+    try {
+      return window.sessionStorage.getItem("calappt_storage_prefix") || "";
+    } catch {
+      return "";
+    }
+  }
+
+  function readSessionValue(key) {
+    try {
+      return window.sessionStorage.getItem(key) || "";
+    } catch {
+      return "";
+    }
+  }
+
+  // Safety: Sample mode is intended to be ephemeral (session-scoped) and should not leak into the
+  // normal app experience. Some navigation flows (new-tab, BFCache restores, etc.) can retain a
+  // sample sessionStorage snapshot. If we're top-level (not inside the sample viewer iframe),
+  // clear sample flags so real user data + weather render correctly.
+  (function maybeClearStaleSampleSession() {
+    try {
+      if (window.top !== window.self) return;
+    } catch {
+      // If we can't read `top` (should be rare for same-origin), assume top-level.
+    }
+
+    try {
+      const keys = [
+        "calappt_sample_preset",
+        "calappt_storage_prefix",
+        "calappt_sample_disable_cloud",
+        "calappt_sample_disable_autosave"
+      ];
+
+      const hasSample = keys.some((k) => {
+        try {
+          return Boolean(String(window.sessionStorage.getItem(k) || "").trim());
+        } catch {
+          return false;
+        }
+      });
+      if (!hasSample) return;
+
+      keys.forEach((k) => {
+        try {
+          window.sessionStorage.removeItem(k);
+        } catch {}
+      });
+    } catch {}
+  })();
+
+  const SAMPLE_PRESET = String(readSessionValue("calappt_sample_preset") || "").trim();
+  const DISABLE_AUTOSAVE = String(readSessionValue("calappt_sample_disable_autosave") || "").trim() === "1";
+  const IS_SAMPLE_MODE = Boolean(SAMPLE_PRESET);
+
+  const STORAGE_PREFIX = readStoragePrefix();
+  const withPrefix = (value) => `${STORAGE_PREFIX}${value}`;
+
   const STORAGE_KEYS = {
-    customers: "coach_appointment_calendar_customers",
-    sports: "coach_appointment_calendar_sports",
-    tasks: "coach_appointment_calendar_tasks",
-    appointments: "coach_appointment_calendar_appointments",
-    weatherCity: "coach_appointment_calendar_weather_city",
-    userEmail: "coach_appointment_calendar_user_email",
-    autoBackups: "coach_appointment_calendar_auto_backups",
-    autoBackupEnabled: "coach_appointment_calendar_auto_backup_enabled",
-    scheduledAutosaveState: "coach_appointment_calendar_scheduled_autosave_state",
-    leftMode: "coach_appointment_calendar_left_mode",
-    selectedCustomerId: "coach_appointment_calendar_selected_customer_id",
-    mobileViewMode: "coach_appointment_calendar_mobile_view_mode",
-    statementMonth: "coach_appointment_calendar_statement_month",
-    statementYear: "coach_appointment_calendar_statement_year",
-    lastDailyAutosaveDate: "coach_appointment_calendar_last_daily_autosave_date"
+    customers: withPrefix("coach_appointment_calendar_customers"),
+    sports: withPrefix("coach_appointment_calendar_sports"),
+    tasks: withPrefix("coach_appointment_calendar_tasks"),
+    appointments: withPrefix("coach_appointment_calendar_appointments"),
+    weatherCity: withPrefix("coach_appointment_calendar_weather_city"),
+    userEmail: withPrefix("coach_appointment_calendar_user_email"),
+    autoBackups: withPrefix("coach_appointment_calendar_auto_backups"),
+    autoBackupEnabled: withPrefix("coach_appointment_calendar_auto_backup_enabled"),
+    scheduledAutosaveState: withPrefix("coach_appointment_calendar_scheduled_autosave_state"),
+    leftMode: withPrefix("coach_appointment_calendar_left_mode"),
+    selectedCustomerId: withPrefix("coach_appointment_calendar_selected_customer_id"),
+    mobileViewMode: withPrefix("coach_appointment_calendar_mobile_view_mode"),
+    statementMonth: withPrefix("coach_appointment_calendar_statement_month"),
+    statementYear: withPrefix("coach_appointment_calendar_statement_year"),
+    lastDailyAutosaveDate: withPrefix("coach_appointment_calendar_last_daily_autosave_date")
   };
 
+  function maybeMigrateWeatherCityFromOtherPrefixes() {
+    // Only attempt this in the real app (not samples).
+    if (IS_SAMPLE_MODE) return;
+    try {
+      const suffix = "coach_appointment_calendar_weather_city";
+      const targetKey = STORAGE_KEYS.weatherCity;
+      const existing = String(window.localStorage.getItem(targetKey) || "").trim();
+      if (existing) return;
+
+      // If we are using a prefixed key (ex: stale sample prefix), first look for the base key.
+      if (STORAGE_PREFIX) {
+        const baseExisting = String(window.localStorage.getItem(suffix) || "").trim();
+        if (baseExisting) {
+          window.localStorage.setItem(targetKey, baseExisting);
+          return;
+        }
+      }
+
+      // Otherwise migrate the first non-empty match from any other prefix so weather doesn't appear "lost".
+      const storage = window.localStorage;
+      for (let i = 0; i < storage.length; i += 1) {
+        const key = storage.key(i);
+        if (!key || key === targetKey) continue;
+        if (!String(key).endsWith(suffix)) continue;
+        const value = String(storage.getItem(key) || "").trim();
+        if (!value) continue;
+        storage.setItem(targetKey, value);
+        break;
+      }
+    } catch {}
+  }
+
+  maybeMigrateWeatherCityFromOtherPrefixes();
+
+  function maybeMigrateUserEmailFromOtherPrefixes() {
+    if (IS_SAMPLE_MODE) return;
+    try {
+      const suffix = "coach_appointment_calendar_user_email";
+      const targetKey = STORAGE_KEYS.userEmail;
+      const existing = String(window.localStorage.getItem(targetKey) || "").trim();
+      if (existing) return;
+
+      if (STORAGE_PREFIX) {
+        const baseExisting = String(window.localStorage.getItem(suffix) || "").trim();
+        if (baseExisting) {
+          window.localStorage.setItem(targetKey, baseExisting);
+          return;
+        }
+      }
+
+      const storage = window.localStorage;
+      for (let i = 0; i < storage.length; i += 1) {
+        const key = storage.key(i);
+        if (!key || key === targetKey) continue;
+        if (!String(key).endsWith(suffix)) continue;
+        const value = String(storage.getItem(key) || "").trim();
+        if (!value) continue;
+        storage.setItem(targetKey, value);
+        break;
+      }
+    } catch {}
+  }
+
+  maybeMigrateUserEmailFromOtherPrefixes();
+
   const DEMO_KEYS = {
-    disabled: "coach_appointment_calendar_demo_disabled"
+    disabled: withPrefix("coach_appointment_calendar_demo_disabled")
   };
 
   const BRANDING = window.CalApptBranding || null;
@@ -33,9 +157,9 @@
   const BRAND_LOGO_SRC = String(BRAND_SETTINGS?.logoDataUrl || "").trim() || "./apple-touch-icon.png";
 
   const TEMPLATE_KEYS = {
-    selected: "coach_appointment_calendar_business_template",
-    nudgeDismissed: "coach_appointment_calendar_business_template_nudge_dismissed",
-    customTemplates: "coach_appointment_calendar_custom_business_templates"
+    selected: withPrefix("coach_appointment_calendar_business_template"),
+    nudgeDismissed: withPrefix("coach_appointment_calendar_business_template_nudge_dismissed"),
+    customTemplates: withPrefix("coach_appointment_calendar_custom_business_templates")
   };
 
   const DEFAULT_CUSTOMERS = [
@@ -62,10 +186,16 @@
     { value: "swim", label: "Swimming" },
     { value: "fitness", label: "Fitness" }
   ];
-  const TASK_COLOR = "#8fd4ff";
-  const DRAWER_NEW_CUSTOMER_VALUE = "__new_customer__";
-  const MOBILE_BREAKPOINT = 780;
-  const mobileMediaQuery = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT}px)`);
+	  const TASK_COLOR = "#8fd4ff";
+	  const DRAWER_NEW_CUSTOMER_VALUE = "__new_customer__";
+	  const MOBILE_BREAKPOINT = 780;
+	  // Treat phone landscape as "mobile" too so the 2-day Week view + compact time labels apply.
+	  // Many modern phones exceed the width breakpoint in landscape (e.g., ~932px wide) but still
+	  // need the mobile layout. We gate the landscape rule to coarse pointers to avoid desktops.
+	  const MOBILE_LANDSCAPE_HEIGHT_BREAKPOINT = 520;
+	  const mobileMediaQuery = window.matchMedia(
+	    `(max-width: ${MOBILE_BREAKPOINT}px), (max-height: ${MOBILE_LANDSCAPE_HEIGHT_BREAKPOINT}px) and (hover: none) and (pointer: coarse)`
+	  );
   const MOBILE_VIEW_MODES = {
     day: "day",
     week: "week",
@@ -82,6 +212,10 @@
   const AUTO_BACKUP_MAX = 12;
   const AUTO_BACKUP_DEBOUNCE_MS = 2500;
   const AUTO_BACKUP_MIN_INTERVAL_MS = 2 * 60 * 1000;
+  // Auto backups can involve large localStorage writes; on mobile (esp. iOS Safari) that can
+  // temporarily block taps. Run only when the user pauses and drawers are closed.
+  const AUTO_BACKUP_IDLE_BEFORE_RUN_MS = 900;
+  const AUTO_BACKUP_BUSY_RETRY_MS = 1400;
   const AUTOSAVE_SCHEDULE_SLOTS = [
     { slotId: "00:00", hour: 0, minute: 0, label: "Midnight" },
     { slotId: "08:00", hour: 8, minute: 0, label: "8:00 AM" },
@@ -109,6 +243,7 @@
     mobileNextNavBtn: document.getElementById("mobileNextNavBtn"),
     mobileWeekCityLabel: document.getElementById("mobileWeekCityLabel"),
     mobileWeekWeatherBadge: document.getElementById("mobileWeekWeatherBadge"),
+    voiceAddBtn: document.getElementById("voiceAddBtn"),
     addBtn: document.getElementById("addBtn"),
     menuBtn: document.getElementById("menuBtn"),
     menuPrevWeekBtn: document.getElementById("menuPrevWeekBtn"),
@@ -130,6 +265,7 @@
     desktopWeatherBadge: document.getElementById("desktopWeatherBadge"),
     desktopSetupSummary: document.getElementById("desktopSetupSummary"),
     desktopSetupTemplate: document.getElementById("desktopSetupTemplate"),
+    desktopSetupCheck: document.getElementById("desktopSetupCheck"),
     leftPanelEyebrow: document.getElementById("leftPanelEyebrow"),
     showCustomersBtn: document.getElementById("showCustomersBtn"),
     showTasksBtn: document.getElementById("showTasksBtn"),
@@ -142,6 +278,9 @@
     customerCell: document.getElementById("customerCell"),
     customerEmail: document.getElementById("customerEmail"),
     customerNote: document.getElementById("customerNote"),
+    customerPhotoInput: document.getElementById("customerPhotoInput"),
+    customerPhotoPreview: document.getElementById("customerPhotoPreview"),
+    customerClearPhotoBtn: document.getElementById("customerClearPhotoBtn"),
     customerSportId: document.getElementById("customerSportId"),
     customerSubmitBtn: document.getElementById("customerSubmitBtn"),
     customerCancelBtn: document.getElementById("customerCancelBtn"),
@@ -283,15 +422,20 @@
     error: "",
     dailyByDate: {}
   };
-  let lockedScrollY = 0;
-  let lastSwipeAt = 0;
-  let nowIndicatorTimeoutId = null;
-  let scheduledAutosaveTimeoutId = null;
-  let autoBackupEnabled = readAutoBackupEnabled();
-  let autoBackupTimeoutId = null;
-  let lastAutoBackupAt = 0;
+	  let lockedScrollY = 0;
+	  let lastSwipeAt = 0;
+	  let nowIndicatorTimeoutId = null;
+	  let scheduledAutosaveTimeoutId = null;
+	  let pendingCloudAppliedRender = false;
+	  let autoBackupEnabled = DISABLE_AUTOSAVE || IS_SAMPLE_MODE ? false : readAutoBackupEnabled();
+	  let autoBackupTimeoutId = null;
+	  let lastAutoBackupAt = 0;
   let lastAutoBackupSignature = "";
+  let lastUiInteractionAt = Date.now();
   let storageErrorShown = false;
+  let storageRecoveryAttempted = false;
+  let customerPhotoDraftUrl = "";
+  let pendingVoiceAddTranscript = "";
   let drawerDraftByType = {
     customer: {
       subjectPickerValue: "",
@@ -320,9 +464,11 @@
     "is-neutral"
   ];
 
-  init();
+  // Run initialization only after all `let`/`const` declarations in this module have executed.
+  // Calling `init()` too early can trigger TDZ errors on later-declared `let` flags used during init.
 
   function init() {
+    wireUiInteractionTracking();
     runDueScheduledAutosaves();
     scheduleNextScheduledAutosave();
 
@@ -380,6 +526,7 @@
     elements.mobileViewSelect?.addEventListener("change", handleMobileViewSelectChange);
     elements.closeManageDrawerBtn?.addEventListener("click", closeManageDrawer);
     elements.menuBtn?.addEventListener("click", openMenuDrawer);
+    elements.voiceAddBtn?.addEventListener("click", handleVoiceAddClick);
     elements.addBtn?.addEventListener("click", handleQuickAddClick);
     elements.closeMenuDrawerBtn?.addEventListener("click", closeMenuDrawer);
     elements.menuPrevWeekBtn?.addEventListener("click", () => {
@@ -408,6 +555,8 @@
     elements.showCustomersBtn?.addEventListener("click", () => setLeftPanelMode("customers"));
     elements.showTasksBtn?.addEventListener("click", () => setLeftPanelMode("tasks"));
     elements.customerForm?.addEventListener("submit", handleCustomerSubmit);
+    elements.customerPhotoInput?.addEventListener("change", handleCustomerPhotoInputChange);
+    elements.customerClearPhotoBtn?.addEventListener("click", handleCustomerClearPhotoClick);
     elements.customerCancelBtn?.addEventListener("click", resetCustomerForm);
     elements.customerDeleteBtn?.addEventListener("click", handleDeleteCustomer);
     elements.sportForm?.addEventListener("submit", handleSportSubmit);
@@ -452,8 +601,10 @@
     document.addEventListener("keydown", handleGlobalKeydown);
     document.addEventListener("visibilitychange", handleVisibilityChange);
     window.addEventListener("pageshow", handleSportsSync);
+    window.addEventListener("calappt:cloud_applied", handleCloudApplied);
+    window.addEventListener("calappt:booking_imported", handleBookingImported);
     window.addEventListener("storage", handleSportsStorageSync);
-    window.addEventListener("pagehide", () => runAutoBackup({ force: true }));
+    window.addEventListener("pagehide", () => runAutoBackup({ kind: "change" }));
     if (typeof mobileMediaQuery.addEventListener === "function") {
       mobileMediaQuery.addEventListener("change", handleMobileViewportChange);
     } else if (typeof mobileMediaQuery.addListener === "function") {
@@ -461,10 +612,23 @@
     }
 
     attachMobileSwipeNavigation();
+    setupIOSDrawerInputFocusWorkaround();
+    setupIOSDrawerScrollBoundaryFix();
 
     render();
     refreshWeather();
     startNowIndicatorClock();
+  }
+
+  function wireUiInteractionTracking() {
+    try {
+      const events = ["keydown", "mousedown", "touchstart", "pointerdown", "scroll"];
+      events.forEach((evt) => {
+        window.addEventListener(evt, () => {
+          lastUiInteractionAt = Date.now();
+        }, { passive: true, capture: true });
+      });
+    } catch {}
   }
 
   function render() {
@@ -503,7 +667,7 @@
 
     if (mobileViewMode === MOBILE_VIEW_MODES.day) {
       if (elements.weekLabel) {
-        const dateLabel = selectedDay.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+        const dateLabel = selectedDay.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
         elements.weekLabel.textContent = isToday(selectedDay) ? `${dateLabel} (Today)` : dateLabel;
       }
       if (elements.monthLabel) {
@@ -667,9 +831,12 @@
     if (!elements.desktopSetupSummary || !elements.desktopSetupTemplate) return;
 
     const selectedTemplateId = readBusinessTemplateSelected();
-    elements.desktopSetupTemplate.textContent = resolveBusinessTemplateLabel(selectedTemplateId);
-
     const hasTemplate = Boolean(selectedTemplateId);
+
+    // Keep the sidebar clean: show only a checkmark when templates are set.
+    elements.desktopSetupTemplate.textContent = "";
+    elements.desktopSetupTemplate.hidden = true;
+    if (elements.desktopSetupCheck) elements.desktopSetupCheck.hidden = !hasTemplate;
     elements.desktopSetupSummary.classList.toggle("is-empty", !hasTemplate);
   }
 
@@ -1005,8 +1172,267 @@
     });
 
     window.setTimeout(() => {
-      elements.eventTitleInput?.focus?.();
+      focusEventTitleInput();
     }, 0);
+  }
+
+  function getSpeechRecognitionConstructor() {
+    return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+  }
+
+  function normalizeVoiceText(value) {
+    return String(value || "")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s:.]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function stripVoiceCompletionWords(value) {
+    return String(value || "")
+      .replace(/\s*\b(?:all done|done|enter|save it|that's it|that is it)\b\s*$/i, "")
+      .trim();
+  }
+
+  function parseVoiceDate(text) {
+    const today = new Date();
+    const normalized = normalizeVoiceText(text);
+    if (/\btoday\b/.test(normalized)) return formatDateKey(today);
+    if (/\btomorrow\b/.test(normalized)) return formatDateKey(addDays(today, 1));
+
+    const weekdays = [
+      ["sunday", 0],
+      ["monday", 1],
+      ["tuesday", 2],
+      ["wednesday", 3],
+      ["thursday", 4],
+      ["friday", 5],
+      ["saturday", 6]
+    ];
+    for (const [name, dayIndex] of weekdays) {
+      if (!new RegExp(`\\b(next\\s+)?${name}\\b`).test(normalized)) continue;
+      const isNext = new RegExp(`\\bnext\\s+${name}\\b`).test(normalized);
+      let delta = (dayIndex - today.getDay() + 7) % 7;
+      if (delta === 0 || isNext) delta += 7;
+      return formatDateKey(addDays(today, delta));
+    }
+
+    return getDefaultCreateDateKey();
+  }
+
+  function parseVoiceDurationMinutes(text) {
+    const normalized = normalizeVoiceText(text);
+    if (/\b(hour and a half|one and a half hours?|1\.5 hours?)\b/.test(normalized)) return 90;
+    if (/\b(two hours?|2 hours?)\b/.test(normalized)) return 120;
+    const hourMatch = normalized.match(/\b(?:for\s+)?(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|hr)\b/);
+    if (hourMatch) {
+      const hours = Number(hourMatch[1]);
+      if (Number.isFinite(hours) && hours > 0) return clampMinutes(Math.round(hours * 60), 15, 240);
+    }
+    const minuteMatch = normalized.match(/\b(?:for\s+)?(\d{2,3})\s*(?:minutes?|mins?|min)\b/);
+    if (minuteMatch) {
+      const minutes = Number(minuteMatch[1]);
+      if (Number.isFinite(minutes) && minutes > 0) return clampMinutes(minutes, 15, 240);
+    }
+    return 60;
+  }
+
+  function parseVoiceStartMinutes(text, fallbackDateKey) {
+    const normalized = normalizeVoiceText(text);
+    const timeMatch =
+      normalized.match(/\b(?:at|from)\s+(\d{1,2})(?::(\d{2}))?\s*(a\s*m|am|p\s*m|pm)?\b/) ||
+      normalized.match(/\b(\d{1,2})(?::(\d{2}))\s*(a\s*m|am|p\s*m|pm)?\b/) ||
+      normalized.match(/\b(\d{1,2})\s*(a\s*m|am|p\s*m|pm)\b/);
+    if (!timeMatch) return getDefaultCreateStartMinutes(fallbackDateKey);
+
+    let hour = Number(timeMatch[1]);
+    const minute = Number(timeMatch[2] || 0);
+    const meridiem = String(timeMatch[3] || "").replace(/\s+/g, "");
+    if (!Number.isFinite(hour) || !Number.isFinite(minute)) return getDefaultCreateStartMinutes(fallbackDateKey);
+
+    if (meridiem === "pm" && hour < 12) hour += 12;
+    if (meridiem === "am" && hour === 12) hour = 0;
+    if (!meridiem && hour >= 1 && hour <= 6) hour += 12;
+
+    return clampMinutes((hour * 60) + minute, SCHEDULE_START_MINUTES, SCHEDULE_END_MINUTES - SLOT_MINUTES);
+  }
+
+  function findVoiceCustomer(text) {
+    const normalized = normalizeVoiceText(text);
+    const compactText = normalized.replace(/\s+/g, "");
+    let best = null;
+    let bestScore = 0;
+
+    customers.forEach((customer) => {
+      const name = normalizeVoiceText(customer.name);
+      if (!name) return;
+      const compactName = name.replace(/\s+/g, "");
+      const parts = name.split(" ").filter((part) => part.length > 2);
+      let score = 0;
+      if (normalized.includes(name)) score = 100 + name.length;
+      else if (compactName && compactText.includes(compactName)) score = 90 + compactName.length;
+      else {
+        const matches = parts.filter((part) => normalized.includes(part)).length;
+        if (matches) score = matches * 20 + parts.join("").length;
+      }
+      if (score > bestScore) {
+        best = customer;
+        bestScore = score;
+      }
+    });
+
+    return bestScore >= 20 ? best : null;
+  }
+
+  function extractVoiceSubjectName(text) {
+    const raw = String(text || "").trim();
+    const withoutTime = raw
+      .replace(/\b(today|tomorrow|next\s+\w+|monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/gi, " ")
+      .replace(/\b(?:at|from)\s+\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?\b/gi, " ")
+      .replace(/\bfor\s+\d+(?:\.\d+)?\s*(?:minutes?|mins?|min|hours?|hrs?|hr)\b/gi, " ")
+      .replace(/\b(hour and a half|one and a half hours?|two hours?)\b/gi, " ")
+      .replace(/\b(add|create|schedule|book|appointment|session|lesson|event|meeting|with|for)\b/gi, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    return withoutTime;
+  }
+
+  function parseVoiceAppointment(text) {
+    const normalized = normalizeVoiceText(text);
+    const dateKey = parseVoiceDate(text);
+    const startMinutes = parseVoiceStartMinutes(text, dateKey);
+    const durationMinutes = parseVoiceDurationMinutes(text);
+    const endMinutes = clampMinutes(startMinutes + durationMinutes, startMinutes + 15, SCHEDULE_END_MINUTES);
+    const isEvent = /\b(event|meeting|reminder|block|busy)\b/.test(normalized);
+    const matchedCustomer = isEvent ? null : findVoiceCustomer(text);
+    const extractedName = extractVoiceSubjectName(text);
+
+    if (isEvent) {
+      return {
+        entryType: "task",
+        entryId: "",
+        entryName: extractedName || "Voice event",
+        entryNote: "",
+        dateKey,
+        startMinutes,
+        endMinutes,
+        transcript: String(text || "").trim()
+      };
+    }
+
+    return {
+      entryType: "customer",
+      entryId: matchedCustomer?.id || "",
+      entryName: matchedCustomer?.name || extractedName || "",
+      entryNote: matchedCustomer?.note || "",
+      dateKey,
+      startMinutes,
+      endMinutes,
+      transcript: String(text || "").trim()
+    };
+  }
+
+  function openVoiceAppointmentDraft(transcript) {
+    try {
+      const draft = parseVoiceAppointment(transcript);
+      openDrawer({
+        mode: "create",
+        entryType: draft.entryType,
+        entryId: draft.entryId,
+        entryName: draft.entryName,
+        entryNote: draft.entryNote,
+        dateKey: draft.dateKey,
+        startMinutes: draft.startMinutes,
+        endMinutes: draft.endMinutes
+      });
+
+      window.setTimeout(() => {
+        if (!elements.appointmentDrawer?.classList.contains("is-open")) {
+          syncOverlayVisibility();
+          return;
+        }
+        if (draft.entryType === "task") {
+          if (elements.eventTitleInput && draft.entryName) {
+            elements.eventTitleInput.value = draft.entryName;
+            handleEventTitleInput();
+          }
+          focusEventTitleInput();
+        } else if (draft.entryId) {
+          elements.startTime?.focus?.();
+        } else {
+          elements.drawerNewCustomerName?.focus?.();
+        }
+      }, 120);
+    } catch {
+      syncOverlayVisibility();
+      window.alert("Voice Add understood the recording, but could not open the appointment drawer. Please tap Add and try again.");
+    }
+  }
+
+  function handleVoiceAddClick() {
+    const Recognition = getSpeechRecognitionConstructor();
+    if (!Recognition) {
+      window.alert("Voice Add is not available in this browser yet. You can still tap Add and use the keyboard microphone to dictate into the fields.");
+      return;
+    }
+
+    closeDrawer();
+    closeManageDrawer({ silent: true });
+    closeMenuDrawer({ silent: true });
+    syncOverlayVisibility();
+
+    const recognition = new Recognition();
+    recognition.lang = "en-US";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    if (elements.voiceAddBtn) {
+      elements.voiceAddBtn.disabled = true;
+      elements.voiceAddBtn.classList.add("is-listening");
+      elements.voiceAddBtn.setAttribute("aria-label", "Listening for appointment");
+    }
+
+    pendingVoiceAddTranscript = "";
+
+    recognition.onresult = (event) => {
+      const transcript = stripVoiceCompletionWords(event?.results?.[0]?.[0]?.transcript || "");
+      if (!transcript) {
+        window.alert("I didn't catch that. Please try again.");
+        return;
+      }
+      pendingVoiceAddTranscript = transcript;
+    };
+
+    recognition.onerror = (event) => {
+      const error = String(event?.error || "").trim();
+      if (error === "aborted" || error === "no-speech") return;
+      window.alert("Voice Add could not hear the appointment. Please try again.");
+    };
+
+    recognition.onend = () => {
+      if (elements.voiceAddBtn) {
+        elements.voiceAddBtn.disabled = false;
+        elements.voiceAddBtn.classList.remove("is-listening");
+        elements.voiceAddBtn.setAttribute("aria-label", "Voice add");
+      }
+
+      const transcript = pendingVoiceAddTranscript;
+      pendingVoiceAddTranscript = "";
+      if (transcript) {
+        window.setTimeout(() => {
+          openVoiceAppointmentDraft(transcript);
+        }, 450);
+      } else {
+        syncOverlayVisibility();
+      }
+    };
+
+    try {
+      recognition.start();
+    } catch {
+      recognition.onend?.();
+      window.alert("Voice Add could not start. Please try again.");
+    }
   }
 
   function handleQuickAddClick() {
@@ -1037,81 +1463,124 @@
     if (!elements.calendarGrid) return;
 
     if (mobileViewMode === MOBILE_VIEW_MODES.agenda) {
-      elements.calendarGrid.classList.remove("is-month-view");
-      elements.calendarGrid.classList.remove("is-mobile-day-view");
-      elements.calendarGrid.innerHTML = renderAgendaView();
+      try {
+        elements.calendarGrid.classList.remove("is-month-view");
+        elements.calendarGrid.classList.remove("is-mobile-day-view");
+        elements.calendarGrid.innerHTML = renderAgendaView();
 
-      Array.from(elements.calendarGrid.querySelectorAll("[data-agenda-action='edit']")).forEach((node) => {
-        node.addEventListener("click", handleAgendaEditClick);
-      });
+        Array.from(elements.calendarGrid.querySelectorAll("[data-agenda-action='edit']")).forEach((node) => {
+          node.addEventListener("click", handleAgendaEditClick);
+        });
+      } catch (error) {
+        try {
+          console.error("Agenda render failed", error);
+        } catch {}
+        elements.calendarGrid.innerHTML = `
+          <div class="appointment-empty">
+            Calendar failed to render. Please refresh the page.
+          </div>
+        `;
+      }
       return;
     }
 
     if (mobileViewMode === MOBILE_VIEW_MODES.month) {
-      elements.calendarGrid.classList.remove("is-mobile-day-view");
-      elements.calendarGrid.classList.add("is-month-view");
-      elements.calendarGrid.innerHTML = renderMonthView();
+      try {
+        elements.calendarGrid.classList.remove("is-mobile-day-view");
+        elements.calendarGrid.classList.add("is-month-view");
+        elements.calendarGrid.innerHTML = renderMonthView();
+      } catch (error) {
+        try {
+          console.error("Month render failed", error);
+        } catch {}
+        elements.calendarGrid.innerHTML = `
+          <div class="appointment-empty">
+            Calendar failed to render. Please refresh the page.
+          </div>
+        `;
+      }
       return;
     }
 
     elements.calendarGrid.classList.remove("is-month-view");
+    try {
+      const days = getVisibleCalendarDays();
+      elements.calendarGrid.style.setProperty("--slot-count", String(SCHEDULE_SLOTS.length));
+      elements.calendarGrid.style.setProperty("--slot-height", `${SLOT_HEIGHT}px`);
+      elements.calendarGrid.style.setProperty("--day-count", String(days.length));
+      elements.calendarGrid.classList.toggle("is-mobile-day-view", mobileViewMode === MOBILE_VIEW_MODES.day);
 
-    const days = getVisibleCalendarDays();
-    elements.calendarGrid.style.setProperty("--slot-count", String(SCHEDULE_SLOTS.length));
-    elements.calendarGrid.style.setProperty("--slot-height", `${SLOT_HEIGHT}px`);
-    elements.calendarGrid.style.setProperty("--day-count", String(days.length));
-    elements.calendarGrid.classList.toggle("is-mobile-day-view", mobileViewMode === MOBILE_VIEW_MODES.day);
+      const showMobileWeekRangeRow = isMobileLayout() && mobileViewMode === MOBILE_VIEW_MODES.week;
+      const showMobileDayCornerLogo = isMobileLayout() && mobileViewMode === MOBILE_VIEW_MODES.day;
 
-    const showMobileWeekRangeRow = isMobileLayout() && mobileViewMode === MOBILE_VIEW_MODES.week;
-    const showMobileDayCornerLogo = isMobileLayout() && mobileViewMode === MOBILE_VIEW_MODES.day;
+      if (showMobileDayCornerLogo) {
+        const scheduleBoard = elements.calendarGrid.querySelector(".schedule-board");
+        const scheduleHeader = scheduleBoard?.querySelector?.(".schedule-header");
+        const scheduleBody = scheduleBoard?.querySelector?.(".schedule-body");
+        const cornerLogo = scheduleHeader?.querySelector?.(".schedule-corner-logo");
+        const existingDayHead = scheduleHeader?.querySelector?.(".schedule-day-head");
+        const existingScheduleDay = scheduleBody?.querySelector?.(".schedule-day");
+        const existingTimeRail = scheduleBody?.querySelector?.(".time-rail");
 
-    if (showMobileDayCornerLogo) {
-      const scheduleBoard = elements.calendarGrid.querySelector(".schedule-board");
-      const scheduleHeader = scheduleBoard?.querySelector?.(".schedule-header");
-      const scheduleBody = scheduleBoard?.querySelector?.(".schedule-body");
-      const cornerLogo = scheduleHeader?.querySelector?.(".schedule-corner-logo");
-      const existingDayHead = scheduleHeader?.querySelector?.(".schedule-day-head");
-      const existingScheduleDay = scheduleBody?.querySelector?.(".schedule-day");
-      const existingTimeRail = scheduleBody?.querySelector?.(".time-rail");
+        if (cornerLogo && existingDayHead && existingScheduleDay && existingTimeRail) {
+          const day = days[0];
+          existingDayHead.outerHTML = renderScheduleHeader(day).trim();
+          existingScheduleDay.outerHTML = renderScheduleDay(day).trim();
 
-      if (cornerLogo && existingDayHead && existingScheduleDay && existingTimeRail) {
-        const day = days[0];
-        existingDayHead.outerHTML = renderScheduleHeader(day).trim();
-        existingScheduleDay.outerHTML = renderScheduleDay(day).trim();
-
-        Array.from(elements.calendarGrid.querySelectorAll(".time-slot")).forEach((slot) => {
-          slot.addEventListener("dragover", handleTimeSlotDragOver);
-          slot.addEventListener("dragleave", handleTimeSlotDragLeave);
-          slot.addEventListener("drop", handleTimeSlotDrop);
-        });
-        return;
+          Array.from(elements.calendarGrid.querySelectorAll(".time-slot")).forEach((slot) => {
+            slot.addEventListener("dragover", handleTimeSlotDragOver);
+            slot.addEventListener("dragleave", handleTimeSlotDragLeave);
+            slot.addEventListener("drop", handleTimeSlotDrop);
+          });
+          return;
+        }
       }
-    }
 
-    const scheduleCornerMarkup = showMobileDayCornerLogo
-      ? `<div class="schedule-corner"><img class="schedule-corner-logo" data-brand-logo="true" src="${escapeHtml(BRAND_LOGO_SRC)}" alt="" aria-hidden="true" width="68" height="68" decoding="sync" draggable="false"><span>Time</span></div>`
-      : `<div class="schedule-corner">Time</div>`;
-    elements.calendarGrid.innerHTML = `
-      <div class="schedule-board">
-        ${showMobileWeekRangeRow ? renderMobileWeekRangeRow() : ""}
-        <div class="schedule-header">
-          ${scheduleCornerMarkup}
-          ${days.map(renderScheduleHeader).join("")}
-        </div>
-        <div class="schedule-body">
-          <div class="time-rail">
-            ${SCHEDULE_SLOTS.map(renderTimeLabel).join("")}
+      const scheduleCornerMarkup = showMobileDayCornerLogo
+        ? `<div class="schedule-corner"><img class="schedule-corner-logo" data-brand-logo="true" src="${escapeHtml(BRAND_LOGO_SRC)}" alt="" aria-hidden="true" width="68" height="68" decoding="sync" draggable="false"><span>Time</span></div>`
+        : `<div class="schedule-corner">Time</div>`;
+
+      const showGlancePanel = !isMobileLayout() && mobileViewMode === MOBILE_VIEW_MODES.week;
+
+      const scheduleBoardMarkup = `
+        <div class="schedule-board">
+          ${showMobileWeekRangeRow ? renderMobileWeekRangeRow() : ""}
+          <div class="schedule-header">
+            ${scheduleCornerMarkup}
+            ${days.map(renderScheduleHeader).join("")}
           </div>
-          ${days.map(renderScheduleDay).join("")}
+          <div class="schedule-body">
+            <div class="time-rail">
+              ${SCHEDULE_SLOTS.map(renderTimeLabel).join("")}
+            </div>
+            ${days.map(renderScheduleDay).join("")}
+          </div>
         </div>
-      </div>
-    `;
+      `;
 
-    Array.from(elements.calendarGrid.querySelectorAll(".time-slot")).forEach((slot) => {
-      slot.addEventListener("dragover", handleTimeSlotDragOver);
-      slot.addEventListener("dragleave", handleTimeSlotDragLeave);
-      slot.addEventListener("drop", handleTimeSlotDrop);
-    });
+      const scheduleShellClass = `schedule-shell${isMobileLayout() ? " schedule-shell-mobile-week" : ""}`;
+
+      elements.calendarGrid.innerHTML = showGlancePanel
+        ? `<div class="${scheduleShellClass}">${scheduleBoardMarkup}${renderTodayAtAGlancePanel(days)}</div>`
+        : scheduleBoardMarkup;
+
+      Array.from(elements.calendarGrid.querySelectorAll(".time-slot")).forEach((slot) => {
+        slot.addEventListener("dragover", handleTimeSlotDragOver);
+        slot.addEventListener("dragleave", handleTimeSlotDragLeave);
+        slot.addEventListener("drop", handleTimeSlotDrop);
+      });
+    } catch (error) {
+      try {
+        console.error("Calendar render failed", error);
+      } catch {}
+
+      elements.calendarGrid.classList.remove("is-mobile-day-view");
+      elements.calendarGrid.innerHTML = `
+        <div class="appointment-empty">
+          Calendar failed to render. Please refresh the page.
+        </div>
+      `;
+    }
   }
 
   function renderMobileWeekRangeRow() {
@@ -1154,12 +1623,22 @@
     const monthStart = getStartOfMonth(visibleMonthStart);
     const monthIndex = monthStart.getMonth();
     const gridDays = getMonthGridDays(monthStart);
-    const countsByDateKey = appointments.reduce((accumulator, entry) => {
+    const appointmentsByDateKey = appointments.reduce((accumulator, entry) => {
       const key = entry?.dateKey;
       if (!key) return accumulator;
-      accumulator[key] = (accumulator[key] || 0) + 1;
+      if (!accumulator[key]) accumulator[key] = [];
+      accumulator[key].push(entry);
       return accumulator;
     }, {});
+
+    Object.values(appointmentsByDateKey).forEach((list) => {
+      list.sort((a, b) => {
+        const startA = Number(a?.startMinutes);
+        const startB = Number(b?.startMinutes);
+        if (Number.isFinite(startA) && Number.isFinite(startB) && startA !== startB) return startA - startB;
+        return String(a?.id || "").localeCompare(String(b?.id || ""));
+      });
+    });
 
     const weekdayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -1182,7 +1661,21 @@
           ${weekdayLabels.map((label) => `<div class="month-dow" role="columnheader">${escapeHtml(label)}</div>`).join("")}
           ${gridDays.map((day) => {
             const dateKey = formatDateKey(day);
-            const count = countsByDateKey[dateKey] || 0;
+            const dayAppointments = appointmentsByDateKey[dateKey] || [];
+            const visibleAppointments = dayAppointments.slice(0, 3);
+            const moreCount = Math.max(0, dayAppointments.length - visibleAppointments.length);
+            const weather = weatherState.dailyByDate?.[dateKey];
+            const weatherVisual = Number.isFinite(weather?.weatherCode) ? getWeatherVisual(weather.weatherCode) : null;
+            const high = Number.isFinite(weather?.maxTemp) ? `${Math.round(weather.maxTemp)}\u00B0` : "";
+            const low = Number.isFinite(weather?.minTemp) ? `${Math.round(weather.minTemp)}\u00B0` : "";
+            const tempLabel = high && low ? `${high} / ${low}` : "";
+            const tempIconMarkup = weatherVisual
+              ? `<span class="weather-icon ${escapeHtml(weatherVisual.className)}" aria-hidden="true">${weatherVisual.icon}</span>`
+              : "";
+            const tempTextMarkup = tempLabel ? `<span class="month-day-temp-text">${escapeHtml(tempLabel)}</span>` : "";
+            const tempMarkup = (tempIconMarkup || tempTextMarkup)
+              ? `<span class="month-day-temp" aria-hidden="true">${tempIconMarkup}${tempTextMarkup}</span>`
+              : "";
             const isOutside = day.getMonth() !== monthIndex;
             const isSelected = dateKey === monthSelectedDateKey;
             const classes = [
@@ -1192,6 +1685,26 @@
               isToday(day) ? "is-today" : ""
             ].filter(Boolean).join(" ");
             const label = `${formatWeekday(day)}, ${formatMonthDay(day)}`;
+            const monthPrefix = day.getDate() === 1 ? `${day.toLocaleDateString(undefined, { month: "short" })} ` : "";
+            const dayNumberLabel = `${monthPrefix}${day.getDate()}`;
+
+            const appointmentMarkup = visibleAppointments.map((appointment) => {
+              const entryMeta = getAppointmentEntryMeta(appointment);
+              const name = appointment.entryType === "customer"
+                ? (formatNameSurnameFirst(entryMeta.name) || entryMeta.name)
+                : entryMeta.name;
+              const start = Number(appointment?.startMinutes);
+              const timeLabel = Number.isFinite(start) ? formatMinutes(start) : "";
+              const title = timeLabel ? `${timeLabel} ${name}` : name;
+              const color = entryMeta.color || "#6fb8ff";
+              return `
+                <div class="month-event" style="--month-event-color:${escapeHtml(color)};--month-event-bg:${escapeHtml(hexToRgba(color, 0.16))}">
+                  ${escapeHtml(title)}
+                </div>
+              `;
+            }).join("");
+
+            const moreMarkup = moreCount ? `<div class="month-more">+${moreCount} more</div>` : "";
             return `
               <button
                 class="${escapeHtml(classes)}"
@@ -1202,9 +1715,13 @@
                 aria-label="Open ${escapeHtml(label)}"
               >
                 <span class="month-cell-top">
-                  <span class="month-day-number">${day.getDate()}</span>
-                  ${count ? `<span class="month-day-count">${count}</span>` : ""}
+                  <span class="month-day-number">${escapeHtml(dayNumberLabel)}</span>
                 </span>
+                <div class="month-events" aria-hidden="true">
+                  ${appointmentMarkup}
+                  ${moreMarkup}
+                </div>
+                ${tempMarkup}
               </button>
             `;
           }).join("")}
@@ -1227,12 +1744,12 @@
     const endKey = formatDateKey(weekEnd);
 
     const weekAppointments = appointments
-      .filter((appointment) => appointment.dateKey >= startKey && appointment.dateKey <= endKey)
+      .filter((appointment) => appointment?.dateKey >= startKey && appointment?.dateKey <= endKey)
       .slice()
       .sort((a, b) => {
-        const dateCompare = a.dateKey.localeCompare(b.dateKey);
+        const dateCompare = String(a?.dateKey || "").localeCompare(String(b?.dateKey || ""));
         if (dateCompare !== 0) return dateCompare;
-        return a.startMinutes - b.startMinutes;
+        return Number(a?.startMinutes ?? 0) - Number(b?.startMinutes ?? 0);
       });
 
     const agendaHeader = `
@@ -1291,7 +1808,11 @@
                    const note = appointment.note || meta.note || "";
                    const detail = buildAppointmentDetailText(appointment, note);
                    const timeLabel = `${formatMinutes(appointment.startMinutes)} - ${formatMinutes(appointment.endMinutes)}`;
+                   const onlineBadge = renderOnlineBookingBadge(appointment);
                    const moneyBadge = renderAppointmentMoneyBadge(appointment);
+                   const badges = (onlineBadge || moneyBadge)
+                     ? `<span class="agenda-badges">${onlineBadge}${moneyBadge}</span>`
+                     : "";
                    return `
                      <article
                        class="agenda-item"
@@ -1303,7 +1824,7 @@
                          <div class="agenda-title-row">
                            <span class="agenda-dot" style="background:${escapeHtml(meta.color)}"></span>
                            <strong class="agenda-title">${escapeHtml(title)}</strong>
-                           ${moneyBadge}
+                           ${badges}
                          </div>
                          ${detail ? `<div class="agenda-note">${escapeHtml(detail)}</div>` : ""}
                        </div>
@@ -1517,14 +2038,14 @@
   }
 
   function renderScheduleHeader(day) {
-    const weather = weatherState.dailyByDate[formatDateKey(day)];
+    const weather = weatherState.dailyByDate?.[formatDateKey(day)];
     const isDayMode = mobileViewMode === MOBILE_VIEW_MODES.day;
     const isWeekMode = mobileViewMode === MOBILE_VIEW_MODES.week;
     const showCity = isMobileLayout() && isDayMode;
     const cityLabel = showCity ? formatCityRegionLabel(weatherState.city) : "";
-    const showMonthDay = isDayMode || isWeekMode;
-    const dayNameLabel = showMonthDay ? `${formatWeekday(day)},\u00a0` : formatWeekday(day);
-    const dayMetaLabel = formatMonthDay(day);
+    const showDateNumber = isDayMode || isWeekMode;
+    const dayNameLabel = formatWeekday(day);
+    const dayMetaLabel = showDateNumber ? String(day.getDate()) : formatMonthDay(day);
     return `
       <div class="schedule-day-head ${isToday(day) ? "is-today" : ""}">
         <div class="schedule-weather ${weather ? "has-weather" : ""}">
@@ -1704,10 +2225,23 @@
   }
 
   function renderTimeLabel(slot, index) {
-    const isHour = slot.minutes % 60 === 0;
+    const minutes = Number(slot?.minutes);
+    const safeMinutes = Number.isFinite(minutes) ? minutes : 0;
+    const isHour = safeMinutes % 60 === 0;
+    const useCompactWeekLabels = isMobileLayout() && mobileViewMode === MOBILE_VIEW_MODES.week;
+    const label = useCompactWeekLabels
+      ? (isHour
+        ? (() => {
+          const hours24 = Math.floor(safeMinutes / 60);
+          const hours12 = hours24 % 12 || 12;
+          const suffix = hours24 >= 12 ? "pm" : "am";
+          return `${hours12}${suffix}`;
+        })()
+        : "-")
+      : formatMinutes(safeMinutes);
     return `
       <div class="time-label ${isHour ? "is-hour" : ""}">
-        <span>${escapeHtml(formatMinutes(slot.minutes))}</span>
+        <span>${escapeHtml(label)}</span>
       </div>
     `;
   }
@@ -1715,7 +2249,7 @@
   function renderScheduleDay(day) {
     const dateKey = formatDateKey(day);
     const dayAppointments = appointments
-      .filter((appointment) => appointment.dateKey === dateKey)
+      .filter((appointment) => appointment?.dateKey === dateKey)
       .sort((a, b) => a.startMinutes - b.startMinutes);
 
     return `
@@ -1737,6 +2271,272 @@
         </div>
         ${renderNowIndicator(day)}
       </section>
+    `;
+  }
+
+  function getGlanceTargetDay(days) {
+    const list = Array.isArray(days) ? days : [];
+    if (!list.length) return getStartOfDay(new Date());
+
+    const todayKey = formatDateKey(new Date());
+    const todayMatch = list.find((day) => formatDateKey(day) === todayKey);
+    if (todayMatch) return getStartOfDay(todayMatch);
+
+    return getStartOfDay(list[0]);
+  }
+
+  function getCustomerName(customerId) {
+    const id = String(customerId || "").trim();
+    if (!id) return "";
+    const match = customers.find((customer) => customer.id === id);
+    return match ? match.name : "";
+  }
+
+  function renderTodayAtAGlancePanel(days) {
+    const day = getGlanceTargetDay(days);
+    const dateKey = formatDateKey(day);
+    const weekStart = getStartOfWeek(day);
+    const weekEnd = addDays(weekStart, 6);
+    const weekStartKey = formatDateKey(weekStart);
+    const weekEndKey = formatDateKey(weekEnd);
+
+    const formatScheduledMinutes = (totalMinutes) => {
+      const minutes = Number(totalMinutes);
+      if (!Number.isFinite(minutes) || minutes <= 0) return "0h";
+      const hours = Math.floor(minutes / 60);
+      const remainderMinutes = minutes % 60;
+      return `${hours}h${remainderMinutes ? ` ${remainderMinutes}m` : ""}`;
+    };
+
+    const dayAppointments = appointments
+      .filter((appointment) => appointment?.dateKey === dateKey)
+      .filter((appointment) => {
+        const status = normalizeAppointmentStatus(appointment?.status);
+        return status !== "canceled" && status !== "refunded";
+      })
+      .slice()
+      .sort((a, b) => (a.startMinutes ?? 0) - (b.startMinutes ?? 0));
+
+    const weekAppointments = appointments
+      .filter((appointment) => appointment?.dateKey >= weekStartKey && appointment?.dateKey <= weekEndKey)
+      .filter((appointment) => {
+        const status = normalizeAppointmentStatus(appointment?.status);
+        return status !== "canceled" && status !== "refunded";
+      });
+
+    const customerAppointments = dayAppointments.filter((appointment) => String(appointment?.entryType || "customer") === "customer");
+    const totalCents = customerAppointments.reduce((sum, appointment) => sum + normalizeAmountCents(appointment?.amountCents), 0);
+    const unpaidCents = customerAppointments.reduce((sum, appointment) => sum + (appointment?.isPaid ? 0 : normalizeAmountCents(appointment?.amountCents)), 0);
+
+    const scheduledMinutes = dayAppointments.reduce((sum, appointment) => {
+      const start = Number(appointment?.startMinutes);
+      const end = Number(appointment?.endMinutes);
+      if (!Number.isFinite(start) || !Number.isFinite(end)) return sum;
+      return sum + Math.max(0, end - start);
+    }, 0);
+    const scheduledHoursLabel = scheduledMinutes > 0 ? formatScheduledMinutes(scheduledMinutes) : "none";
+
+    const weekSessionMinutes = weekAppointments
+      .filter((appointment) => String(appointment?.entryType || "customer") === "customer")
+      .reduce((sum, appointment) => {
+        const start = Number(appointment?.startMinutes);
+        const end = Number(appointment?.endMinutes);
+        if (!Number.isFinite(start) || !Number.isFinite(end)) return sum;
+        return sum + Math.max(0, end - start);
+      }, 0);
+
+    const weekEventMinutes = weekAppointments
+      .filter((appointment) => String(appointment?.entryType || "customer") !== "customer")
+      .reduce((sum, appointment) => {
+        const start = Number(appointment?.startMinutes);
+        const end = Number(appointment?.endMinutes);
+        if (!Number.isFinite(start) || !Number.isFinite(end)) return sum;
+        return sum + Math.max(0, end - start);
+      }, 0);
+
+    const weekScheduledMinutes = weekSessionMinutes + weekEventMinutes;
+
+    const weekSessionHoursLabel = formatScheduledMinutes(weekSessionMinutes);
+    const weekEventHoursLabel = formatScheduledMinutes(weekEventMinutes);
+
+    const weekScheduledHoursLabel = formatScheduledMinutes(weekScheduledMinutes);
+
+    const weekDateLabel = `${formatMonthDay(weekStart)} \u2013 ${formatMonthDay(weekEnd)}`;
+
+    const weekDayRows = Array.from({ length: 7 }, (_, offset) => {
+      const currentDay = addDays(weekStart, offset);
+      const currentKey = formatDateKey(currentDay);
+      const dayMinutes = weekAppointments
+        .filter((appointment) => appointment?.dateKey === currentKey)
+        .filter((appointment) => String(appointment?.entryType || "customer") === "customer")
+        .reduce((sum, appointment) => {
+          const start = Number(appointment?.startMinutes);
+          const end = Number(appointment?.endMinutes);
+          if (!Number.isFinite(start) || !Number.isFinite(end)) return sum;
+          return sum + Math.max(0, end - start);
+        }, 0);
+      const dayLabel = `${formatWeekday(currentDay)} ${currentDay.getDate()}`;
+      return `
+        <div class="glance-week-row" role="listitem">
+          <span class="glance-week-day">${escapeHtml(dayLabel)}</span>
+          <span class="glance-week-hours">${escapeHtml(formatScheduledMinutes(dayMinutes))}</span>
+        </div>
+      `;
+    }).join("");
+
+    const weekEventTotalRow = `
+      <div class="glance-week-total-row" aria-label="Weekly events total">
+        <div class="glance-week-total-label">Events</div>
+        <div class="glance-week-total-value">${escapeHtml(weekEventHoursLabel)}</div>
+      </div>
+    `;
+
+    const weekSessionTotalRow = `
+      <div class="glance-week-total-row" aria-label="Weekly sessions total">
+        <div class="glance-week-total-label">Sessions</div>
+        <div class="glance-week-total-value">${escapeHtml(weekSessionHoursLabel)}</div>
+      </div>
+    `;
+
+    const weekTotalRow = `
+      <div class="glance-week-total-row" aria-label="Week total">
+        <div class="glance-week-total-label">Total</div>
+        <div class="glance-week-total-value">${escapeHtml(weekScheduledHoursLabel)}</div>
+      </div>
+    `;
+
+    const weekTotals = `
+      <div class="glance-week-total" aria-label="Week totals">
+        ${weekSessionTotalRow}
+        ${weekEventTotalRow}
+        ${weekTotalRow}
+      </div>
+    `;
+
+    // (Legacy) weekScheduledMinutes/weekScheduledHoursLabel/weekDayRows are now sessions-only per day,
+    // with weekly event minutes shown separately in the totals section.
+
+    /*
+    const weekScheduledMinutes = weekAppointments.reduce((sum, appointment) => {
+      const start = Number(appointment?.startMinutes);
+      const end = Number(appointment?.endMinutes);
+      if (!Number.isFinite(start) || !Number.isFinite(end)) return sum;
+      return sum + Math.max(0, end - start);
+    }, 0);
+    */
+
+    const payments = window.CalApptBilling?.readPayments?.() || [];
+    const dayPayments = payments
+      .filter((payment) => payment?.dateKey === dateKey)
+      .filter((payment) => normalizeAmountCents(payment?.amountCents) > 0)
+      .slice()
+      .sort((a, b) => {
+        const aTime = Date.parse(String(a?.createdAt || "")) || 0;
+        const bTime = Date.parse(String(b?.createdAt || "")) || 0;
+        return bTime - aTime;
+      });
+    const paymentsTotalCents = dayPayments.reduce((sum, payment) => sum + normalizeAmountCents(payment?.amountCents), 0);
+
+    const appointmentCount = dayAppointments.length;
+    const onlineAppointmentCount = dayAppointments.filter(isOnlineBookingAppointment).length;
+    const hasPayments = dayPayments.length > 0;
+    const showActivity = appointmentCount > 0 || hasPayments;
+
+    const dateLabel = `${formatWeekday(day)}, ${formatMonthDay(day)}`;
+
+    const paymentRows = dayPayments.slice(0, 3).map((payment) => {
+      const amount = formatMoneyStatement(payment.amountCents);
+      const customerName = getCustomerName(payment.customerId);
+      const label = customerName ? `${customerName}` : "Payment";
+      const paymentDate = parseDateKey(payment?.dateKey);
+      const paymentDateLabel = paymentDate ? formatMonthDay(paymentDate) : "";
+      const detailLabel = paymentDateLabel ? `${paymentDateLabel} \u00B7 ${label}` : label;
+      return `
+        <div class="glance-activity-row">
+          <span class="glance-activity-title">Payment received</span>
+          <span class="glance-activity-detail">${escapeHtml(detailLabel)}</span>
+          <span class="glance-activity-amount">${escapeHtml(amount)}</span>
+        </div>
+      `;
+    }).join("");
+
+    const bookingRows = dayAppointments.slice(0, 3).map((appointment) => {
+      const start = Number(appointment?.startMinutes);
+      const end = Number(appointment?.endMinutes);
+      const timeLabel = Number.isFinite(start) && Number.isFinite(end) ? formatMinutesRange(start, end) : "";
+      const subject = getScheduleSubject(appointment.entryType, appointment.entryId, appointment.entryName, appointment.entryNote);
+      const label = subject?.name || appointment.entryName || "Appointment";
+      const titleLabel = timeLabel ? `${timeLabel} \u00B7 ${label}` : label;
+      const onlineBadge = isOnlineBookingAppointment(appointment) ? `<span class="glance-badge">Online</span>` : "";
+      return `
+        <div class="glance-activity-row is-glance-appointment-row">
+          <span class="glance-activity-title">${escapeHtml(titleLabel)}</span>
+          <span class="glance-activity-detail"></span>
+          <span class="glance-activity-amount">${onlineBadge}</span>
+        </div>
+      `;
+    }).join("");
+
+    const weekSummary = `
+      <section class="glance-week" aria-label="Week at a glance">
+        <header class="glance-head glance-week-head">
+          <h3 class="glance-title">Week at a glance</h3>
+          <div class="glance-date">${escapeHtml(weekDateLabel)}</div>
+        </header>
+        <div class="glance-week-days" role="list" aria-label="Daily session hours">
+          ${weekDayRows}
+        </div>
+        ${weekTotals}
+      </section>
+    `;
+
+    return `
+      <aside class="glance-panel" aria-label="Today at a glance">
+        <header class="glance-head">
+          <h3 class="glance-title">Today at a glance</h3>
+          <div class="glance-date">${escapeHtml(dateLabel)}</div>
+        </header>
+
+        <div class="glance-metrics" role="list">
+          <div class="glance-metric" role="listitem">
+            <div class="glance-metric-label">Hours Scheduled</div>
+            <div class="glance-metric-value">${escapeHtml(scheduledHoursLabel)}</div>
+          </div>
+        </div>
+
+        <section class="glance-activity" aria-label="Appointments">
+          <div class="glance-activity-head">
+            <span>Appointments - ${appointmentCount}${onlineAppointmentCount ? ` \u00B7 Online ${onlineAppointmentCount}` : ""}</span>
+          </div>
+          ${appointmentCount ? bookingRows : `<p class="glance-empty">No appointments scheduled yet.</p>`}
+        </section>
+
+        <div class="glance-metrics" role="list" aria-label="Payments summary">
+          <div class="glance-metric" role="listitem">
+            <div class="glance-metric-label">Payments</div>
+            <div class="glance-metric-value">${escapeHtml(paymentsTotalCents ? formatMoneyStatement(paymentsTotalCents) : "$0.00")}</div>
+          </div>
+          <div class="glance-metric" role="listitem">
+            <div class="glance-metric-label">Unpaid</div>
+            <div class="glance-metric-value">${escapeHtml(unpaidCents ? formatMoneyStatement(unpaidCents) : "$0.00")}</div>
+          </div>
+          <div class="glance-metric" role="listitem">
+            <div class="glance-metric-label">Total</div>
+            <div class="glance-metric-value">${escapeHtml(totalCents ? formatMoneyStatement(totalCents) : "$0.00")}</div>
+          </div>
+        </div>
+
+        ${hasPayments ? `
+          <section class="glance-activity" aria-label="Payments">
+            <div class="glance-activity-head">
+              <span>Payments</span>
+            </div>
+            ${paymentRows}
+          </section>
+        ` : ""}
+
+        ${weekSummary}
+      </aside>
     `;
   }
 
@@ -2128,6 +2928,30 @@
     return `<span class="${escapeHtml(classes)}">${isPaid ? "✓ " : ""}${escapeHtml(label)}</span>`;
   }
 
+  const ONLINE_BOOKING_APPOINTMENT_PREFIX = "booking-appointment-";
+
+  function isOnlineBookingAppointment(appointment) {
+    const id = String(appointment?.id || "");
+    return Boolean(id) && id.startsWith(ONLINE_BOOKING_APPOINTMENT_PREFIX);
+  }
+
+  function renderOnlineBookingBadge(appointment, options = {}) {
+    if (!isOnlineBookingAppointment(appointment)) return "";
+    const compact = Boolean(options?.compact);
+    if (!compact) {
+      return `<span class="booking-badge" title="Online booking">Online</span>`;
+    }
+    return `
+      <span class="booking-badge is-icon" title="Online booking" aria-label="Online booking" role="img">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+          <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="2.2"></circle>
+          <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M2 12h20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"></path>
+        </svg>
+      </span>
+    `.trim();
+  }
+
   function getAppointmentStatusLabel(status) {
     const normalized = normalizeAppointmentStatus(status);
     if (normalized === "no_show") return "No-show";
@@ -2179,6 +3003,11 @@
     const note = appointment.note || entryMeta.note;
     const detail = buildAppointmentDetailText(appointment, note);
     const customerColor = entryMeta.color;
+    const onlineBadge = renderOnlineBookingBadge(appointment, { compact: true });
+    const moneyBadge = mobileViewMode === MOBILE_VIEW_MODES.week ? "" : renderAppointmentMoneyBadge(appointment);
+    const badges = (onlineBadge || moneyBadge)
+      ? `<span class="appointment-badges">${onlineBadge}${moneyBadge}</span>`
+      : "";
     const baseTop = ((appointment.startMinutes - SCHEDULE_START_MINUTES) / SLOT_MINUTES) * SLOT_HEIGHT;
     const baseHeight = ((appointment.endMinutes - appointment.startMinutes) / SLOT_MINUTES) * SLOT_HEIGHT;
     const verticalInset = 2;
@@ -2205,10 +3034,112 @@
             </span>
           ` : ""}
           <strong class="appointment-title">${escapeHtml(name)}</strong>
+          ${badges}
         </div>
         ${detail ? `<p class="appointment-note">${escapeHtml(detail)}</p>` : ""}
       </article>
     `;
+  }
+
+  function setCustomerPhotoDraft(nextUrl) {
+    customerPhotoDraftUrl = normalizeCustomerPhotoUrl(nextUrl);
+    updateCustomerPhotoPreview();
+  }
+
+  function updateCustomerPhotoPreview() {
+    const url = normalizeCustomerPhotoUrl(customerPhotoDraftUrl);
+    if (elements.customerPhotoPreview) {
+      if (url) {
+        elements.customerPhotoPreview.src = url;
+        elements.customerPhotoPreview.hidden = false;
+      } else {
+        elements.customerPhotoPreview.hidden = true;
+        elements.customerPhotoPreview.removeAttribute("src");
+      }
+    }
+    if (elements.customerClearPhotoBtn) {
+      elements.customerClearPhotoBtn.hidden = !url;
+    }
+  }
+
+  function handleCustomerClearPhotoClick() {
+    setCustomerPhotoDraft("");
+    if (elements.customerPhotoInput) {
+      elements.customerPhotoInput.value = "";
+    }
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Could not read file"));
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function resizeImageDataUrlToSquare(dataUrl, size, quality = 0.78) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const minSide = Math.max(1, Math.min(img.width, img.height));
+          const sx = Math.max(0, Math.floor((img.width - minSide) / 2));
+          const sy = Math.max(0, Math.floor((img.height - minSide) / 2));
+
+          const canvas = document.createElement("canvas");
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            reject(new Error("No canvas context"));
+            return;
+          }
+
+          ctx.clearRect(0, 0, size, size);
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+          // JPEG keeps photos small; good for localStorage + cloud payloads.
+          resolve(canvas.toDataURL("image/jpeg", quality));
+        } catch (error) {
+          reject(error);
+        }
+      };
+      img.onerror = () => reject(new Error("Image decode failed"));
+      img.src = dataUrl;
+    });
+  }
+
+  async function handleCustomerPhotoInputChange() {
+    const file = elements.customerPhotoInput?.files?.[0];
+    if (!file) return;
+
+    if (file.size > 6 * 1024 * 1024) {
+      window.alert("That photo is very large. Please choose a smaller image (under 6 MB).");
+      if (elements.customerPhotoInput) elements.customerPhotoInput.value = "";
+      return;
+    }
+
+    try {
+      const rawDataUrl = await readFileAsDataUrl(file);
+      if (!rawDataUrl.startsWith("data:image/")) {
+        window.alert("That file doesn't look like an image.");
+        return;
+      }
+
+      const thumb = await resizeImageDataUrlToSquare(rawDataUrl, 256);
+      if (thumb && thumb.startsWith("data:image/")) {
+        setCustomerPhotoDraft(thumb);
+        return;
+      }
+    } catch {}
+
+    try {
+      const rawDataUrl = await readFileAsDataUrl(file);
+      setCustomerPhotoDraft(rawDataUrl);
+    } catch {
+      window.alert("Could not load that photo.");
+    }
   }
 
   function handleCustomerSubmit(event) {
@@ -2220,6 +3151,7 @@
     const cell = valueOf(elements.customerCell);
     const email = valueOf(elements.customerEmail);
     const note = valueOf(elements.customerNote);
+    const photoUrl = normalizeCustomerPhotoUrl(customerPhotoDraftUrl);
     if (!surname) {
       elements.customerSurname?.focus?.();
       return;
@@ -2228,7 +3160,7 @@
 
     if (editId) {
       customers = customers.map((customer) => customer.id === editId
-        ? { ...customer, name, sportId, cell, email, note }
+        ? { ...customer, name, sportId, cell, email, note, photoUrl }
         : customer
       );
     } else {
@@ -2238,7 +3170,8 @@
         sportId,
         cell,
         email,
-        note
+        note,
+        photoUrl
       });
     }
 
@@ -2279,6 +3212,7 @@
     if (elements.customerCell) elements.customerCell.value = customer.cell || "";
     if (elements.customerEmail) elements.customerEmail.value = customer.email || "";
     if (elements.customerNote) elements.customerNote.value = customer.note || "";
+    setCustomerPhotoDraft(customer.photoUrl || "");
     if (elements.customerPicker) elements.customerPicker.value = customer.id;
     if (elements.customerSubmitBtn) elements.customerSubmitBtn.textContent = "Save";
     if (elements.customerCancelBtn) elements.customerCancelBtn.hidden = false;
@@ -2296,6 +3230,8 @@
     if (elements.customerCell) elements.customerCell.value = "";
     if (elements.customerEmail) elements.customerEmail.value = "";
     if (elements.customerNote) elements.customerNote.value = "";
+    setCustomerPhotoDraft("");
+    if (elements.customerPhotoInput) elements.customerPhotoInput.value = "";
     if (elements.customerSubmitBtn) elements.customerSubmitBtn.textContent = "Add";
     if (elements.customerCancelBtn) elements.customerCancelBtn.hidden = true;
     if (elements.customerDeleteBtn) elements.customerDeleteBtn.hidden = true;
@@ -2660,8 +3596,9 @@
         startMinutes
       });
       window.setTimeout(() => {
-        elements.eventTitleInput?.focus?.();
-      }, 0);
+        if (!elements.appointmentDrawer?.classList.contains("is-open")) return;
+        focusEventTitleInput();
+      }, 280);
       return;
     }
   }
@@ -2854,7 +3791,7 @@
 
     if (shouldShowTitle) {
       window.setTimeout(() => {
-        elements.eventTitleInput?.focus?.();
+        focusEventTitleInput();
       }, 0);
     }
   }
@@ -2893,6 +3830,166 @@
 
   function isIOSDevice() {
     return /iPad|iPhone|iPod/.test(navigator.userAgent || "");
+  }
+
+  let iosDrawerFocusWorkaroundReady = false;
+  function setupIOSDrawerInputFocusWorkaround() {
+    if (iosDrawerFocusWorkaroundReady) return;
+    iosDrawerFocusWorkaroundReady = true;
+    if (!isIOSDevice()) return;
+
+    let pinnedDrawer = null;
+    const clearPinnedDrawer = () => {
+      if (!pinnedDrawer) return;
+      try {
+        pinnedDrawer.style.top = "";
+        pinnedDrawer.style.left = "";
+        pinnedDrawer.style.right = "";
+        pinnedDrawer.style.bottom = "";
+        pinnedDrawer.style.width = "";
+        pinnedDrawer.style.maxHeight = "";
+        pinnedDrawer.removeAttribute("data-ios-pinned");
+      } catch {}
+      pinnedDrawer = null;
+    };
+
+    const pinDrawerForFocus = (drawer) => {
+      if (!(drawer instanceof HTMLElement)) return;
+      if (!drawer.classList.contains("is-open")) return;
+
+      try {
+        const rect = drawer.getBoundingClientRect();
+        const scrollY = lockedScrollY || window.scrollY || window.pageYOffset || 0;
+        drawer.style.top = `${Math.max(0, rect.top + scrollY)}px`;
+        drawer.style.left = `${Math.max(0, rect.left)}px`;
+        drawer.style.right = "auto";
+        drawer.style.bottom = "auto";
+        drawer.style.width = `${Math.max(0, rect.width)}px`;
+        drawer.style.maxHeight = `${Math.max(0, rect.height)}px`;
+        drawer.setAttribute("data-ios-pinned", "true");
+        pinnedDrawer = drawer;
+      } catch {}
+    };
+
+    const isDrawerFormElement = (element) => {
+      if (!(element instanceof Element)) return false;
+      if (!element.matches("input, textarea, select, [contenteditable='true']")) return false;
+      const drawer = element.closest(".drawer");
+      if (!drawer) return false;
+      if (!drawer.classList.contains("is-open")) return false;
+      return true;
+    };
+
+    const syncClass = () => {
+      if (!isMobileLayout()) {
+        document.body.classList.remove("is-ios-input-focus");
+        clearPinnedDrawer();
+        return;
+      }
+      const active = document.activeElement;
+      const shouldPin = isDrawerFormElement(active);
+      document.body.classList.toggle("is-ios-input-focus", shouldPin);
+      if (!shouldPin) {
+        clearPinnedDrawer();
+        return;
+      }
+      const drawer = active instanceof Element ? active.closest(".drawer") : null;
+      if (drawer) pinDrawerForFocus(drawer);
+    };
+
+    document.addEventListener("focusin", (event) => {
+      if (!isMobileLayout()) return;
+      if (!isDrawerFormElement(event.target)) return;
+      const drawer = event.target instanceof Element ? event.target.closest(".drawer") : null;
+      if (drawer) pinDrawerForFocus(drawer);
+      document.body.classList.add("is-ios-input-focus");
+    });
+
+    document.addEventListener("focusout", (event) => {
+      if (!isMobileLayout()) return;
+      if (!(event.target instanceof Element)) return;
+      if (!event.target.closest(".drawer")) return;
+      window.setTimeout(syncClass, 0);
+    });
+
+    window.addEventListener("pagehide", () => {
+      document.body.classList.remove("is-ios-input-focus");
+      clearPinnedDrawer();
+    });
+  }
+
+  let iosDrawerScrollFixReady = false;
+  function setupIOSDrawerScrollBoundaryFix() {
+    if (iosDrawerScrollFixReady) return;
+    iosDrawerScrollFixReady = true;
+    if (!isIOSDevice()) return;
+
+    const drawers = [elements.appointmentDrawer, elements.manageDrawer, elements.menuDrawer]
+      .filter((drawer) => drawer instanceof HTMLElement);
+
+    drawers.forEach((drawer) => {
+      let startY = 0;
+      let lastY = 0;
+      const MOVE_DEADZONE_PX = 10;
+
+      drawer.addEventListener("touchstart", (event) => {
+        if (!isMobileLayout()) return;
+        if (!drawer.classList.contains("is-open")) return;
+        const touch = event.touches && event.touches[0];
+        if (!touch) return;
+        startY = touch.clientY;
+        lastY = touch.clientY;
+
+        const maxScrollTop = Math.max(0, drawer.scrollHeight - drawer.clientHeight);
+        if (maxScrollTop <= 0) return;
+
+        // iOS momentum scrolling can "lock" when a gesture begins at the boundary.
+        // Nudge by 1px to keep scrolling responsive (classic -webkit-overflow-scrolling fix).
+        if (drawer.scrollTop <= 0) {
+          drawer.scrollTop = 1;
+        } else if (drawer.scrollTop >= maxScrollTop) {
+          drawer.scrollTop = maxScrollTop - 1;
+        }
+      }, { passive: true });
+
+      drawer.addEventListener("touchmove", (event) => {
+        if (!isMobileLayout()) return;
+        if (!drawer.classList.contains("is-open")) return;
+        const touch = event.touches && event.touches[0];
+        if (!touch) return;
+
+        const deltaFromStart = touch.clientY - startY;
+        const deltaFromLast = touch.clientY - lastY;
+        lastY = touch.clientY;
+
+        // Guard against tiny finger movement during taps; preventing default on those
+        // will intermittently cancel button clicks (feels "frozen" / unresponsive).
+        if (Math.abs(deltaFromStart) < MOVE_DEADZONE_PX) return;
+        if (!deltaFromLast) return;
+
+        const maxScrollTop = Math.max(0, drawer.scrollHeight - drawer.clientHeight);
+        if (maxScrollTop <= 0) return;
+
+        const scrollTop = drawer.scrollTop;
+        const atTop = scrollTop <= 1;
+        const atBottom = scrollTop >= maxScrollTop - 1;
+
+        // Prevent overscroll from "bubbling" to the page when the drawer is at its edge.
+        if (((atTop && deltaFromStart > 0) || (atBottom && deltaFromStart < 0)) && event.cancelable) {
+          event.preventDefault();
+        }
+      }, { passive: false });
+    });
+  }
+
+  function focusEventTitleInput() {
+    const input = elements.eventTitleInput;
+    if (!input) return;
+    try {
+      input.focus({ preventScroll: true });
+    } catch {
+      try { input.focus(); } catch {}
+    }
   }
 
   function buildConfirmationMessage({ customerName, dateKey, startMinutes, endMinutes, court, locationMode, locationAddress }) {
@@ -3112,7 +4209,11 @@
       SCHEDULE_START_MINUTES,
       SCHEDULE_END_MINUTES - SLOT_MINUTES
     );
-    const defaultEndMinutes = Math.min(defaultStartMinutes + 60, SCHEDULE_END_MINUTES);
+    const defaultEndMinutes = clampMinutes(
+      config.endMinutes ?? defaultStartMinutes + 60,
+      defaultStartMinutes + 15,
+      SCHEDULE_END_MINUTES
+    );
 
     if (!day) return;
 
@@ -3206,6 +4307,14 @@
   }
 
   function closeDrawer() {
+    try {
+      if (document.activeElement instanceof HTMLElement) {
+        if (document.activeElement.closest?.(".drawer")) {
+          document.activeElement.blur?.();
+        }
+      }
+    } catch {}
+
     elements.appointmentDrawer.classList.remove("is-stable");
     elements.appointmentDrawer.classList.remove("is-open");
     elements.appointmentDrawer.setAttribute("aria-hidden", "true");
@@ -3258,6 +4367,13 @@
 
   function closeManageDrawer(options = {}) {
     if (!elements.manageDrawer) return;
+    try {
+      if (document.activeElement instanceof HTMLElement) {
+        if (document.activeElement.closest?.(".drawer")) {
+          document.activeElement.blur?.();
+        }
+      }
+    } catch {}
     elements.manageDrawer.classList.remove("is-stable");
     elements.manageDrawer.classList.remove("is-open");
     elements.manageDrawer.setAttribute("aria-hidden", "true");
@@ -3285,6 +4401,13 @@
 
   function closeMenuDrawer(options = {}) {
     if (!elements.menuDrawer) return;
+    try {
+      if (document.activeElement instanceof HTMLElement) {
+        if (document.activeElement.closest?.(".drawer")) {
+          document.activeElement.blur?.();
+        }
+      }
+    } catch {}
     elements.menuDrawer.classList.remove("is-stable");
     elements.menuDrawer.classList.remove("is-open");
     elements.menuDrawer.setAttribute("aria-hidden", "true");
@@ -3317,12 +4440,16 @@
       elements.drawerOverlay.hidden = !shouldShow;
     }
 
-    if (!shouldShow) {
-      unlockBodyScroll();
-    } else if (isMobileLayout()) {
-      lockBodyScroll();
-    }
-  }
+	    if (!shouldShow) {
+	      unlockBodyScroll();
+	      if (pendingCloudAppliedRender) {
+	        pendingCloudAppliedRender = false;
+	        window.setTimeout(() => render(), 0);
+	      }
+	    } else if (isMobileLayout()) {
+	      lockBodyScroll();
+	    }
+	  }
 
   function handleGlobalKeydown(event) {
     if (event.key !== "Escape") return;
@@ -3430,7 +4557,7 @@
 
     const blockedWindow = getAppointmentBlockedWindow({ startMinutes, endMinutes, locationMode, travelMinutes, bufferMinutes });
     const overlaps = appointments
-      .filter((entry) => entry.dateKey === dateKey && entry.id !== appointmentId)
+      .filter((entry) => entry?.dateKey === dateKey && entry?.id !== appointmentId)
       .filter((entry) => {
         const otherWindow = getAppointmentBlockedWindow(entry);
         return blockedWindow.startMinutes < otherWindow.endMinutes && blockedWindow.endMinutes > otherWindow.startMinutes;
@@ -3554,6 +4681,18 @@
     }
   }
 
+  function buildAutosavePayload() {
+    const payload = buildBackupPayload();
+    if (!payload || typeof payload !== "object") return payload;
+
+    // Autosaves are stored repeatedly on-device; avoid storing large branding blobs
+    // (logos can be big data URLs) inside every autosave copy.
+    return {
+      ...payload,
+      brandingSettings: null
+    };
+  }
+
   function scheduleAutoBackup() {
     if (!autoBackupEnabled) return;
 
@@ -3564,6 +4703,18 @@
 
     autoBackupTimeoutId = window.setTimeout(() => {
       autoBackupTimeoutId = null;
+      const shouldDefer = isMobileLayout()
+        && (document.body?.classList?.contains("is-drawer-open")
+          || (Date.now() - lastUiInteractionAt < AUTO_BACKUP_IDLE_BEFORE_RUN_MS));
+
+      if (shouldDefer) {
+        autoBackupTimeoutId = window.setTimeout(() => {
+          autoBackupTimeoutId = null;
+          runAutoBackup();
+        }, AUTO_BACKUP_BUSY_RETRY_MS);
+        return;
+      }
+
       runAutoBackup();
     }, AUTO_BACKUP_DEBOUNCE_MS);
   }
@@ -3748,7 +4899,7 @@
     const now = Date.now();
     if (!force && now - lastAutoBackupAt < AUTO_BACKUP_MIN_INTERVAL_MS) return;
 
-    const payload = buildBackupPayload();
+    const payload = buildAutosavePayload();
     const signature = buildBackupSignature(payload);
     if (!force && signature && signature === lastAutoBackupSignature) return;
 
@@ -4011,11 +5162,11 @@
     const weekStartKey = formatDateKey(visibleWeekStart);
     const weekEndKey = formatDateKey(weekEnd);
     const weekAppointments = appointments
-      .filter((entry) => entry.dateKey >= weekStartKey && entry.dateKey <= weekEndKey)
+      .filter((entry) => entry?.dateKey >= weekStartKey && entry?.dateKey <= weekEndKey)
       .sort((left, right) => {
-        const dateCompare = left.dateKey.localeCompare(right.dateKey);
+        const dateCompare = String(left?.dateKey || "").localeCompare(String(right?.dateKey || ""));
         if (dateCompare !== 0) return dateCompare;
-        return left.startMinutes - right.startMinutes;
+        return Number(left?.startMinutes ?? 0) - Number(right?.startMinutes ?? 0);
       });
 
     if (!weekAppointments.length) {
@@ -4296,12 +5447,12 @@
     const startKey = formatDateKey(visibleWeekStart);
     const endKey = formatDateKey(weekEnd);
     const weekAppointments = appointments
-      .filter((appointment) => appointment.dateKey >= startKey && appointment.dateKey <= endKey)
+      .filter((appointment) => appointment?.dateKey >= startKey && appointment?.dateKey <= endKey)
       .slice()
       .sort((a, b) => {
-        const dateCompare = a.dateKey.localeCompare(b.dateKey);
+        const dateCompare = String(a?.dateKey || "").localeCompare(String(b?.dateKey || ""));
         if (dateCompare !== 0) return dateCompare;
-        return a.startMinutes - b.startMinutes;
+        return Number(a?.startMinutes ?? 0) - Number(b?.startMinutes ?? 0);
       });
 
     if (!weekAppointments.length) {
@@ -4679,7 +5830,7 @@
 
       const tryCommitSwipe = (clientX, clientY, { forceQuick = false } = {}) => {
         if (committed) return false;
-        if (!isMobileLayout() || mobileViewMode !== MOBILE_VIEW_MODES.day) return false;
+        if (!isMobileLayout() || (mobileViewMode !== MOBILE_VIEW_MODES.day && mobileViewMode !== MOBILE_VIEW_MODES.week)) return false;
         if (!startedAt) return false;
 
         const dx = clientX - startX;
@@ -4731,9 +5882,10 @@
 
         if (lockedAxis !== "x") return;
 
-        // Once we know it's a horizontal gesture, suppress scrolling so Safari
-        // doesn't cancel the gesture (makes swiping feel much easier).
-        if (event?.cancelable) {
+        // iOS Safari note: calling `preventDefault()` on early `touchmove` can suppress the
+        // synthetic click, which makes taps on time slots feel intermittently "frozen".
+        // Only suppress scrolling once the gesture clearly looks like an intentional swipe.
+        if (absX >= SWIPE_DISTANCE_QUICK && event?.cancelable) {
           event.preventDefault();
         }
 
@@ -4767,7 +5919,7 @@
 
       if (supportsTouchEvents) {
         target.addEventListener("touchstart", (event) => {
-          if (!isMobileLayout() || mobileViewMode !== MOBILE_VIEW_MODES.day) return;
+          if (!isMobileLayout() || (mobileViewMode !== MOBILE_VIEW_MODES.day && mobileViewMode !== MOBILE_VIEW_MODES.week)) return;
           const touch = event.changedTouches?.[0];
           if (!touch) return;
           if (shouldIgnoreTarget(event.target)) return;
@@ -4795,7 +5947,7 @@
       if (!supportsPointer) return;
 
       target.addEventListener("pointerdown", (event) => {
-        if (!isMobileLayout() || mobileViewMode !== MOBILE_VIEW_MODES.day) return;
+        if (!isMobileLayout() || (mobileViewMode !== MOBILE_VIEW_MODES.day && mobileViewMode !== MOBILE_VIEW_MODES.week)) return;
         if (event.pointerType !== "touch") return;
         if (shouldIgnoreTarget(event.target)) return;
         activePointerId = event.pointerId;
@@ -4832,7 +5984,9 @@
         window.clearTimeout(scheduledAutosaveTimeoutId);
         scheduledAutosaveTimeoutId = null;
       }
-      runAutoBackup({ force: true });
+      // Don't force a backup on every tab/app switch (mobile triggers this a lot).
+      // Respect the minimum interval + signature checks to avoid ballooning storage.
+      runAutoBackup({ kind: "change" });
       return;
     }
     if (document.visibilityState !== "visible") return;
@@ -4857,6 +6011,60 @@
     renderSports();
     renderCustomers();
     renderCalendar();
+  }
+
+  function handleCloudApplied() {
+    customers = readCustomers();
+    sports = readSports();
+    tasks = readTasks();
+    appointments = readAppointments();
+    selectedCustomerId = readSelectedCustomerId();
+    leftPanelMode = readLeftPanelMode();
+    mobileViewMode = readMobileViewMode();
+    lastScheduleViewMode = mobileViewMode === MOBILE_VIEW_MODES.agenda ? MOBILE_VIEW_MODES.week : mobileViewMode;
+    autoBackupEnabled = DISABLE_AUTOSAVE || IS_SAMPLE_MODE ? false : readAutoBackupEnabled();
+
+    try {
+      window.CalApptBilling?.ensureMigrationFromAppointments();
+      appointments = readAppointments();
+	    } catch {}
+
+	    syncWeatherCityFromStorage();
+	    if (document.body?.classList?.contains?.("is-drawer-open")) {
+	      pendingCloudAppliedRender = true;
+	      return;
+	    }
+	    render();
+	  }
+
+  function formatBookingPreviewLine(preview) {
+    const entry = preview && typeof preview === "object" ? preview : {};
+    const name = String(entry.clientName || entry.client_name || "").trim();
+    const dateKey = String(entry.dateKey || entry.date_key || "").trim();
+    const startMinutes = Number(entry.startMinutes ?? entry.start_minutes);
+    const endMinutes = Number(entry.endMinutes ?? entry.end_minutes);
+
+    const day = dateKey ? parseDateKey(dateKey) : null;
+    const dayLabel = day ? `${formatWeekday(day)} ${formatMonthDay(day)}` : dateKey;
+    const timeLabel = Number.isFinite(startMinutes)
+      ? `${formatMinutes(startMinutes)}${Number.isFinite(endMinutes) ? `-${formatMinutes(endMinutes)}` : ""}`
+      : "";
+
+    return [name, dayLabel, timeLabel].filter((part) => String(part || "").trim()).join(" · ");
+  }
+
+  function handleBookingImported(event) {
+    const detail = event && typeof event === "object" ? event.detail : null;
+    const count = Number(detail?.count);
+    if (!Number.isFinite(count) || count <= 0) return;
+
+    const preview = Array.isArray(detail?.preview) ? detail.preview : [];
+    const line = preview.length ? formatBookingPreviewLine(preview[0]) : "";
+    const message = count === 1
+      ? `New booking added${line ? `: ${line}` : "."}`
+      : `New bookings added (${count})${line ? `: ${line}` : "."}`;
+
+    showBookingToast(message);
   }
 
   function handleSportsStorageSync(event) {
@@ -4886,16 +6094,32 @@
   function unlockBodyScroll() {
     if (!document.body.classList.contains("is-drawer-open")) return;
 
+    const restoreScrollY = lockedScrollY || 0;
+
     document.documentElement.classList.remove("is-drawer-open");
     document.body.classList.remove("is-drawer-open");
+    document.body.classList.remove("is-ios-input-focus");
     document.body.style.position = "";
     document.body.style.top = "";
     document.body.style.left = "";
     document.body.style.right = "";
     document.body.style.width = "";
 
-    window.scrollTo(0, lockedScrollY || 0);
+    window.scrollTo(0, restoreScrollY);
     lockedScrollY = 0;
+
+    // iOS Safari can lose hit testing on fixed-position UI after programmatic scroll.
+    // Force a tiny reflow to restore click/tap targeting reliability.
+    if (isIOSDevice()) {
+      const previousPaddingRight = document.documentElement.style.paddingRight;
+      document.documentElement.style.paddingRight = "1px";
+      window.setTimeout(() => {
+        document.documentElement.style.paddingRight = previousPaddingRight;
+      }, 0);
+      window.setTimeout(() => {
+        window.scrollTo(0, restoreScrollY);
+      }, 0);
+    }
   }
 
   function populateTimeSelect(select) {
@@ -4914,9 +6138,11 @@
 
   function isDemoDisabled() {
     try {
-      return window.localStorage.getItem(DEMO_KEYS.disabled) === "true";
+      const raw = window.localStorage.getItem(DEMO_KEYS.disabled);
+      if (raw === null) return true;
+      return raw === "true";
     } catch {
-      return false;
+      return true;
     }
   }
 
@@ -5122,7 +6348,17 @@
 
   function readWeatherCity() {
     try {
-      return window.localStorage.getItem(STORAGE_KEYS.weatherCity) || "";
+      const stored = window.localStorage.getItem(STORAGE_KEYS.weatherCity) || "";
+      if (stored) return stored;
+
+      // Weather is device-scoped. If a session prefix is active (ex: sample viewer leakage),
+      // fall back to the base key so weather doesn't disappear.
+      if (STORAGE_PREFIX) {
+        const base = window.localStorage.getItem("coach_appointment_calendar_weather_city") || "";
+        if (base) return base;
+      }
+
+      return "";
     } catch {
       return "";
     }
@@ -5210,9 +6446,15 @@
   }
 
   function writeWeatherCity(city) {
-    if (safeLocalStorageSet(STORAGE_KEYS.weatherCity, city)) {
-      scheduleAutoBackup();
-    }
+    const nextCity = String(city || "");
+    const baseKey = "coach_appointment_calendar_weather_city";
+
+    const wrotePrimary = safeLocalStorageSet(STORAGE_KEYS.weatherCity, nextCity);
+    const wroteBase = STORAGE_KEYS.weatherCity === baseKey
+      ? false
+      : safeLocalStorageSet(baseKey, nextCity);
+
+    if (wrotePrimary || wroteBase) scheduleAutoBackup();
   }
 
   function writeUserEmail(email) {
@@ -5287,6 +6529,11 @@
   function getVisibleCalendarDays() {
     if (mobileViewMode === MOBILE_VIEW_MODES.day) {
       return [getSelectedMobileDay()];
+    }
+
+    if (isMobileLayout() && mobileViewMode === MOBILE_VIEW_MODES.week) {
+      const startOffset = clampMobileDayOffset(mobileDayOffset);
+      return Array.from({ length: 2 }, (_, index) => addDays(visibleWeekStart, startOffset + index));
     }
 
     return Array.from({ length: 7 }, (_, index) => addDays(visibleWeekStart, index));
@@ -5469,13 +6716,396 @@
     try {
       window.localStorage.setItem(key, value);
       return true;
-    } catch {
+    } catch (error) {
+      if (!storageRecoveryAttempted && isQuotaError(error)) {
+        storageRecoveryAttempted = true;
+        tryRecoverStorageQuota();
+        try {
+          window.localStorage.setItem(key, value);
+          return true;
+        } catch {}
+      }
+
       if (!storageErrorShown) {
         storageErrorShown = true;
-        window.alert("Storage is full or unavailable on this device. Try Admin → Clear autosave history, or Export Backup and clear old data.");
+        showStorageErrorToast();
       }
       return false;
     }
+  }
+
+  function isQuotaError(error) {
+    const name = String(error?.name || "");
+    const message = String(error?.message || "");
+    const code = Number(error?.code || 0);
+    if (name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED") return true;
+    if (code === 22) return true;
+    if (message.toLowerCase().includes("quota")) return true;
+    return false;
+  }
+
+  function tryRecoverStorageQuota() {
+    // Free space by pruning autosave history (which can grow large).
+    // This is safe: autosaves are optional; primary data remains untouched.
+    pruneAutosavesForPrefix(STORAGE_PREFIX);
+    if (STORAGE_PREFIX) pruneAutosavesForPrefix("");
+    pruneAutosavesForAllPrefixes();
+    pruneStaleSampleData();
+    pruneOversizedBrandingLogo();
+    pruneOversizedSportIcons();
+  }
+
+  function pruneAutosavesForPrefix(prefix) {
+    const safePrefix = String(prefix || "");
+    const autoBackupsKey = `${safePrefix}coach_appointment_calendar_auto_backups`;
+    const scheduledKey = `${safePrefix}coach_appointment_calendar_scheduled_autosave_state`;
+    const lastDailyKey = `${safePrefix}coach_appointment_calendar_last_daily_autosave_date`;
+
+    try { window.localStorage.removeItem(scheduledKey); } catch {}
+    try { window.localStorage.removeItem(lastDailyKey); } catch {}
+
+    // Clearing autosaves is the most reliable way to recover from quota issues.
+    // (Autosaves can embed large branding blobs from previous versions.)
+    try { window.localStorage.removeItem(autoBackupsKey); } catch {}
+  }
+
+  function pruneAutosavesForAllPrefixes() {
+    try {
+      const storage = window.localStorage;
+      const keysToRemove = [];
+      const suffixes = [
+        "coach_appointment_calendar_auto_backups",
+        "coach_appointment_calendar_scheduled_autosave_state",
+        "coach_appointment_calendar_last_daily_autosave_date"
+      ];
+
+      for (let i = 0; i < storage.length; i += 1) {
+        const key = storage.key(i);
+        if (!key || typeof key !== "string") continue;
+        if (suffixes.some((suffix) => key.endsWith(suffix))) {
+          keysToRemove.push(key);
+        }
+      }
+
+      keysToRemove.forEach((key) => {
+        try { storage.removeItem(key); } catch {}
+      });
+    } catch {}
+  }
+
+  function pruneStaleSampleData() {
+    // Samples should never block the real app. If sample presets have been seeded previously,
+    // they can take up space on the same origin (127.0.0.1 / calappt.com). When we hit quota,
+    // remove old sample datasets (but ONLY those explicitly marked as "sample seeded").
+    if (IS_SAMPLE_MODE) return;
+
+    try {
+      const storage = window.localStorage;
+      const marker = "coach_appointment_calendar_sample_seeded_";
+      const samplePrefixes = new Set();
+
+      for (let i = 0; i < storage.length; i += 1) {
+        const key = storage.key(i);
+        if (!key || typeof key !== "string") continue;
+        const index = key.indexOf(marker);
+        if (index === -1) continue;
+        samplePrefixes.add(key.slice(0, index));
+      }
+
+      if (!samplePrefixes.size) return;
+
+      const baseKeys = [
+        "coach_appointment_calendar_customers",
+        "coach_appointment_calendar_sports",
+        "coach_appointment_calendar_tasks",
+        "coach_appointment_calendar_appointments",
+        "coach_appointment_calendar_selected_customer_id",
+        "coach_appointment_calendar_mobile_view_mode",
+        "coach_appointment_calendar_left_mode",
+        "coach_appointment_calendar_weather_city",
+        "coach_appointment_calendar_user_email",
+        "coach_appointment_calendar_business_template",
+        "coach_appointment_calendar_business_template_nudge_dismissed",
+        "coach_appointment_calendar_business_template_custom_templates"
+      ];
+
+      samplePrefixes.forEach((prefix) => {
+        baseKeys.forEach((baseKey) => {
+          try { storage.removeItem(`${prefix}${baseKey}`); } catch {}
+        });
+
+        const keysToRemove = [];
+        for (let i = 0; i < storage.length; i += 1) {
+          const key = storage.key(i);
+          if (!key || typeof key !== "string") continue;
+          if (key.startsWith(prefix) && key.includes(marker)) {
+            keysToRemove.push(key);
+          }
+        }
+        keysToRemove.forEach((key) => {
+          try { storage.removeItem(key); } catch {}
+        });
+
+        // Also clear autosaves for this sample prefix if any remain.
+        pruneAutosavesForPrefix(prefix);
+      });
+    } catch {}
+  }
+
+  function showStorageErrorToast() {
+    // Avoid blocking alerts (alerts can get stuck in loops when multiple writes happen).
+    // Show a small dismissible toast instead.
+    try {
+      if (window.sessionStorage.getItem("calappt_storage_error_toast_shown") === "1") return;
+      window.sessionStorage.setItem("calappt_storage_error_toast_shown", "1");
+    } catch {}
+
+    try {
+      if (!document?.body) return;
+      if (document.getElementById("calapptStorageErrorToast")) return;
+
+      const toast = document.createElement("div");
+      toast.id = "calapptStorageErrorToast";
+      toast.setAttribute("role", "status");
+      toast.innerHTML = `
+        <div class="calappt-toast-body">
+          <strong>Storage issue:</strong> This device’s browser storage is full or blocked, so some changes may not save.
+          <span class="calappt-toast-actions">
+            <a class="calappt-toast-link" href="admin.html">Open Admin</a>
+            <a class="calappt-toast-link" href="backups.html">Backups</a>
+            <button class="calappt-toast-close" type="button" aria-label="Dismiss">✕</button>
+          </span>
+        </div>
+      `;
+
+      const style = document.createElement("style");
+      style.textContent = `
+        #calapptStorageErrorToast {
+          position: fixed;
+          left: 16px;
+          right: 16px;
+          bottom: 16px;
+          z-index: 99999;
+          pointer-events: none;
+          font-family: inherit;
+        }
+        #calapptStorageErrorToast .calappt-toast-body {
+          pointer-events: auto;
+          display: flex;
+          gap: 12px;
+          align-items: center;
+          justify-content: space-between;
+          background: rgba(255, 245, 210, 0.98);
+          border: 1px solid rgba(240, 200, 0, 0.55);
+          color: #1f2a44;
+          padding: 12px 12px;
+          border-radius: 12px;
+          box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+        }
+        #calapptStorageErrorToast .calappt-toast-actions {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+          flex-shrink: 0;
+          white-space: nowrap;
+        }
+        #calapptStorageErrorToast .calappt-toast-link {
+          color: #0b57d0;
+          text-decoration: none;
+          font-weight: 600;
+        }
+        #calapptStorageErrorToast .calappt-toast-link:hover {
+          text-decoration: underline;
+        }
+        #calapptStorageErrorToast .calappt-toast-close {
+          border: 0;
+          background: transparent;
+          cursor: pointer;
+          font-size: 16px;
+          line-height: 1;
+          color: #1f2a44;
+          padding: 6px 6px;
+          border-radius: 10px;
+        }
+        #calapptStorageErrorToast .calappt-toast-close:hover {
+          background: rgba(15, 23, 42, 0.06);
+        }
+        @media (min-width: 900px) {
+          #calapptStorageErrorToast {
+            left: 24px;
+            right: auto;
+            width: min(860px, calc(100vw - 48px));
+          }
+        }
+      `;
+
+      document.head.appendChild(style);
+      document.body.appendChild(toast);
+
+      const closeBtn = toast.querySelector(".calappt-toast-close");
+      closeBtn?.addEventListener("click", () => {
+        toast.remove();
+        style.remove();
+      });
+    } catch {}
+  }
+
+  function showBookingToast(message) {
+    const text = String(message || "").trim();
+    if (!text) return;
+
+    try {
+      if (!document?.body) return;
+
+      const existing = document.getElementById("calapptBookingToast");
+      let toast = existing;
+
+      const styleId = "calapptBookingToastStyle";
+      if (!document.getElementById(styleId)) {
+        const style = document.createElement("style");
+        style.id = styleId;
+        style.textContent = `
+          #calapptBookingToast {
+            position: fixed;
+            left: 16px;
+            right: 16px;
+            bottom: 16px;
+            z-index: 99999;
+            pointer-events: none;
+            font-family: inherit;
+          }
+          #calapptBookingToast .calappt-toast-body {
+            pointer-events: auto;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(220, 252, 231, 0.98);
+            border: 1px solid rgba(34, 197, 94, 0.28);
+            color: #063b1f;
+            padding: 12px 12px;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.18);
+          }
+          #calapptBookingToast .calappt-toast-message {
+            flex: 1 1 auto;
+            min-width: 0;
+          }
+          #calapptBookingToast .calappt-toast-actions {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0;
+            white-space: nowrap;
+          }
+          #calapptBookingToast .calappt-toast-link {
+            color: #0b57d0;
+            text-decoration: none;
+            font-weight: 700;
+          }
+          #calapptBookingToast .calappt-toast-link:hover {
+            text-decoration: underline;
+          }
+          #calapptBookingToast .calappt-toast-close {
+            border: 0;
+            background: transparent;
+            cursor: pointer;
+            font-size: 16px;
+            line-height: 1;
+            color: #063b1f;
+            padding: 6px 6px;
+            border-radius: 10px;
+          }
+          #calapptBookingToast .calappt-toast-close:hover {
+            background: rgba(6, 59, 31, 0.08);
+          }
+          @media (min-width: 900px) {
+            #calapptBookingToast {
+              left: 24px;
+              right: auto;
+              width: min(860px, calc(100vw - 48px));
+            }
+          }
+        `;
+        document.head.appendChild(style);
+      }
+
+      if (!toast) {
+        toast = document.createElement("div");
+        toast.id = "calapptBookingToast";
+        toast.setAttribute("role", "status");
+        toast.innerHTML = `
+          <div class="calappt-toast-body">
+            <strong>Booking:</strong>
+            <span class="calappt-toast-message"></span>
+            <span class="calappt-toast-actions">
+              <a class="calappt-toast-link" href="index.html">Calendar</a>
+              <a class="calappt-toast-link" href="customers.html">Customers</a>
+              <button class="calappt-toast-close" type="button" aria-label="Dismiss">✕</button>
+            </span>
+          </div>
+        `;
+        document.body.appendChild(toast);
+
+        const closeBtn = toast.querySelector(".calappt-toast-close");
+        closeBtn?.addEventListener("click", () => {
+          toast.remove();
+        });
+      }
+
+      const messageEl = toast.querySelector(".calappt-toast-message");
+      if (messageEl) messageEl.textContent = text;
+
+      const dismissKey = "__calapptDismissTimeout";
+      if (toast[dismissKey]) {
+        try { window.clearTimeout(toast[dismissKey]); } catch {}
+      }
+      toast[dismissKey] = window.setTimeout(() => {
+        try { toast.remove(); } catch {}
+      }, 12_000);
+    } catch {}
+  }
+
+  function pruneOversizedBrandingLogo() {
+    try {
+      const key = String(window.CalApptBranding?.STORAGE_KEY || "coach_appointment_calendar_branding_settings");
+      const raw = window.localStorage.getItem(key);
+      if (!raw || typeof raw !== "string") return;
+
+      // If the stored JSON is enormous, it's almost always a very large base64 logo.
+      if (raw.length < 220000) return; // ~220 KB
+
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object") return;
+      const logo = String(parsed.logoDataUrl || parsed.logo || "");
+      if (!logo) return;
+
+      // Remove the large logo to free space; keep other branding fields.
+      const next = { ...parsed, logoDataUrl: "" };
+      try { window.localStorage.removeItem(key); } catch {}
+      try { window.localStorage.setItem(key, JSON.stringify(next)); } catch {}
+    } catch {}
+  }
+
+  function pruneOversizedSportIcons() {
+    // Users can upload custom sport icons as data URLs; if those are large, they can fill storage.
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEYS.sports);
+      if (!raw || typeof raw !== "string") return;
+      if (raw.length < 220000) return;
+
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return;
+      const next = parsed.map((sport) => {
+        if (!sport || typeof sport !== "object") return sport;
+        const icon = String(sport.customIconData || "");
+        if (!icon.startsWith("data:image/")) return sport;
+        if (icon.length < 90000) return sport;
+        return { ...sport, customIconData: "" };
+      });
+
+      try { window.localStorage.setItem(STORAGE_KEYS.sports, JSON.stringify(next)); } catch {}
+    } catch {}
   }
 
   function sanitizePhoneForSms(value) {
@@ -5583,6 +7213,14 @@
     return String(value || "").trim();
   }
 
+  function normalizeCustomerPhotoUrl(value) {
+    const candidate = String(value || "").trim();
+    if (!candidate) return "";
+    if (candidate.startsWith("data:image/")) return candidate;
+    if (/^https?:\/\//i.test(candidate)) return candidate;
+    return "";
+  }
+
   function renderSportVisualMarkup(sport) {
     if (sport?.customIconData) {
       return `<img class="sport-custom-icon" src="${escapeHtml(sport.customIconData)}" alt="">`;
@@ -5648,6 +7286,7 @@
       cell: customer.cell || "",
       email: customer.email || "",
       note: customer.note || "",
+      photoUrl: normalizeCustomerPhotoUrl(customer.photoUrl),
       tags,
       customFields,
       isSample: Boolean(customer.isSample)
@@ -5699,8 +7338,29 @@
     return Math.max(0, Math.round(minutes));
   }
 
+  function normalizeDateKey(value) {
+    if (!value) return "";
+
+    if (value instanceof Date && Number.isFinite(value.getTime())) {
+      return formatDateKey(value);
+    }
+
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return formatDateKey(new Date(value));
+    }
+
+    const raw = String(value ?? "").trim();
+    if (!raw) return "";
+
+    const withoutTime = raw.split(/[T\s]/)[0] || raw;
+    const normalizedSeparators = withoutTime.replace(/\//g, "-").trim();
+    const parsed = parseDateKey(normalizedSeparators);
+    return parsed ? formatDateKey(parsed) : normalizedSeparators;
+  }
+
   function normalizeAppointment(appointment) {
-    if (!appointment || !appointment.dateKey) return null;
+    const dateKey = normalizeDateKey(appointment?.dateKey);
+    if (!appointment || !dateKey) return null;
 
     const entryType = appointment.entryType || "customer";
     const entryId = appointment.entryId || appointment.customerId || "";
@@ -5718,7 +7378,7 @@
       entryName,
       entryNote,
       sportId: String(appointment.sportId || "").trim(),
-      dateKey: appointment.dateKey,
+      dateKey,
       startMinutes,
       endMinutes,
       court: appointment.court || "",
@@ -5852,7 +7512,7 @@
     try {
       const location = await fetchWeatherLocation(city);
       maybeDefaultTimeZoneFromWeather(location.timezone);
-      const dailyByDate = await fetchWeeklyWeather(location);
+      const dailyByDate = await fetchCalendarWeather(location);
       weatherState = {
         ...weatherState,
         loading: false,
@@ -5861,10 +7521,11 @@
         dailyByDate
       };
     } catch (error) {
+      const message = String(error?.message || "").trim();
       weatherState = {
         ...weatherState,
         loading: false,
-        error: "Weather unavailable",
+        error: message ? `Weather unavailable (${message})` : "Weather unavailable",
         label: city,
         dailyByDate: {}
       };
@@ -5915,9 +7576,10 @@
     };
   }
 
-  async function fetchWeeklyWeather(location) {
-    const weekEnd = addDays(visibleWeekStart, 6);
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&timezone=${encodeURIComponent(location.timezone || "auto")}&daily=weather_code,temperature_2m_max,temperature_2m_min&start_date=${formatDateKey(visibleWeekStart)}&end_date=${formatDateKey(weekEnd)}`;
+  async function fetchCalendarWeather(location) {
+    const pastDays = 92;
+    const forecastDays = 16;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&timezone=${encodeURIComponent(location.timezone || "auto")}&daily=weather_code,temperature_2m_max,temperature_2m_min&past_days=${pastDays}&forecast_days=${forecastDays}`;
     const response = await fetch(url);
     if (!response.ok) {
       throw new Error("Failed forecast lookup");
@@ -6061,5 +7723,7 @@
     if ([95, 96, 99].includes(code)) return { icon: getWeatherIconMarkup("storm"), className: "is-storm" };
     return { icon: getWeatherIconMarkup("neutral"), className: "is-neutral" };
   }
+
+  init();
 })();
 
